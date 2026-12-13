@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.text-reveal-progress" title="Text Reveal Progress" summary="Shows text between start and end points, with a cursor that can blink." family="words" keywords="text,progress,kinetic">
+  <settings>
+    <numeric key="startingPoint" value="0.0" minimum="0.0" maximum="1.0" label="Starting Point" valueKind="percentage" increment="0.001" />
+    <numeric key="endingPoint" value="1.0" minimum="0.0" maximum="1.0" label="Ending Point" valueKind="percentage" increment="0.001" />
+    <choice key="cursorStyle" value="0" label="Cursor Style">
+      <option label="No Fill" value="0" />
+      <option label="_" value="1" />
+      <option label="█" value="2" />
+      <option label="▌" value="3" />
+      <option label="▁" value="4" />
+      <option label="▏" value="5" />
+      <option label="▕" value="6" />
+      <option label="▯" value="7" />
+      <option label="▎" value="8" />
+    </choice>
+    <toggle key="blinkingCursor" value="false" label="Blinking Cursor" />
+  </settings>
+  <behavior language="javascript"><![CDATA[
+    const CURSOR_SHAPES = ["", "_", "█", "▌", "▁", "▏", "▕", "▯", "▎"];
+    const lastRangeByLayer = new WeakMap();
+    function evaluateFrame(frame, layer, settings) {
+      const text = layer.text || "";
+      const from = Math.round(text.length * settings.startingPoint);
+      const until = Math.round(text.length * settings.endingPoint);
+      let cursor = CURSOR_SHAPES[Math.round(settings.cursorStyle)] || "";
+      const previous = lastRangeByLayer.get(layer);
+      const settled = Boolean(previous)
+        && previous.from === from && previous.until === until;
+      lastRangeByLayer.set(layer, { from, until });
+      if (settings.blinkingCursor && settled) {
+        const elapsed = frame.time * frame.duration;
+        if ((elapsed * 2) % 2 > 1) cursor = "";
+      }
+      layer.text = text.slice(from, until) + cursor;
+      return layer;
+    }
+  ]]></behavior>
+</effectDefinition>

@@ -1,0 +1,79 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.hex-tile-pattern" title="Hex Tile Pattern" summary="Repeats the picture inside hexagonal tiles separated by edge lines." family="warp" keywords="distort,geometric" allowsOverdraw="true">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="dimensions" value="30.0" minimum="0.5" maximum="200.0" label="Dimensions" increment="0.1" />
+        <numeric key="elongation" value="1.0" minimum="0.01" maximum="10.0" label="Elongation" increment="0.01" />
+        <numeric key="strokeWidth" value="0.05" minimum="0.0" maximum="1.0" increment="0.005" label="Stroke Width" />
+        <numeric key="edgeSoftness" value="0.05" minimum="0.0" maximum="1.0" label="Edge Softness" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <toggle key="limitToLayer" label="Limit to Layer" value="false" />
+        <numeric key="trimAmount" value="1" minimum="0.005" maximum="4.0" label="Trim Amount" increment="0.001" />
+        <numeric key="twirlAmount" value="0.0" minimum="-3600" maximum="3600" label="Twirl Amount" increment="0.1" valueKind="degrees" />
+        <choice key="edgeHandling" value="3" label="Edge Handling">
+            <option label="Clear Output" value="2" />
+            <option label="Tiled" value="3" />
+        </choice>
+        <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        const vec2 CELL = vec2(1.0, 1.73);
+        vec2 spinClockwise(vec2 point, float turn) {
+            vec2 basis = vec2(cos(turn), sin(turn));
+            return vec2(dot(point, vec2(basis.x, -basis.y)),
+                dot(point, vec2(basis.y, basis.x)));
+        }
+        vec2 nearestCellOffset(vec2 point) {
+            vec2 first = fract(point / CELL) * CELL - CELL * 0.5;
+            vec2 second = fract((point - CELL * 0.5) / CELL) * CELL
+                - CELL * 0.5;
+            return dot(first, first) < dot(second, second) ? first : second;
+        }
+        float cellRandom(vec2 marker) {
+            float folded = mod(dot(marker, vec2(719.310, 178.233)), 3.14);
+            return fract(sin(folded) * 33758.5453);
+        }
+        vec2 gridPoint(vec2 scale, float turn, out vec2 shiftTurned) {
+            vec2 anchor = screenCoordinates ? screenUv : layerUv;
+            float aspect = screenCoordinates
+                ? screenSizePixels.x / screenSizePixels.y
+                : layerSizePixels.x / layerSizePixels.y;
+            vec2 point = anchor - vec2(0.5);
+            point.x *= aspect;
+            shiftTurned = spinClockwise(
+                shiftAmount * vec2(0.002, -0.002), -turn);
+            return spinClockwise(point / scale, turn);
+        }
+
+        float edgeDistance(vec2 fromCentre) {
+            float diagonal = dot(abs(fromCentre), normalize(CELL));
+            return 1.0 - 2.0 * max(diagonal, abs(fromCentre.x));
+        }
+        void main() {
+            float turn = radians(tiltAngle);
+            vec2 shiftTurned;
+            vec2 scale = vec2(dimensions * 0.01,
+                dimensions * 0.01 * elongation);
+            vec2 point = gridPoint(scale, turn, shiftTurned);
+            point -= mod(shiftTurned, CELL * 2.0);
+            vec2 fromCentre = nearestCellOffset(point);
+            float lineAt = (strokeWidth - 0.5) * (1.0 + edgeSoftness) + 0.5;
+            float display = smoothstep(lineAt - edgeSoftness * 0.5,
+                lineAt + edgeSoftness * 0.5, edgeDistance(fromCentre));
+            vec2 fillPoint = spinClockwise(fromCentre * trimAmount,
+                radians(twirlAmount));
+            fillPoint.x /= layerSizePixels.x / layerSizePixels.y;
+            if (edgeHandling == 3) {
+                fillPoint = fract(fillPoint + 0.5) - 0.5;
+                fillPoint *= 1.0 - 2.0
+                    / min(layerSizePixels.x, layerSizePixels.y);
+            }
+            vec2 at = (vec4(fillPoint + 0.5, 0.0, 1.0)
+                * layerToScreenMatrix).xy;
+            vec4 colour = sampleTexture(sourceLayer.image, at);
+            if (limitToLayer) display *= colour.a;
+            gl_FragColor = colour * display;
+        }
+]]></program>
+</effectDefinition>

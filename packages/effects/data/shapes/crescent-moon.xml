@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.crescent-moon" title="Crescent Moon" summary="Crescent whose inner rim slides between the outer rim and its mirror by the shift amount.">
+  <settings>
+    <numeric key="radialReach" minimum="0" maximum="2000" value="100" increment="1" label="Radial Reach" />
+    <numeric key="shiftAmount" minimum="0" maximum="1000" value="250" increment="1" label="Shift Amount" />
+  </settings>
+  <anchor key="r" setting="radialReach" anchorKind="radial" marker="gripMarker" />
+  <anchor key="o" setting="shiftAmount" anchorKind="horizontal" presentation="squareMarker" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // The inner rim is an interpolation between the outer rim and
+    // its mirror; the shift setting is the interpolation weight.
+    const CUBIC = 0.5522847498307936;
+    const blend = (a, b, t) => a + (b - a) * t;
+    function buildAnchors(settings) {
+      const weight = settings.shiftAmount / 1000;
+      return {
+        r: [0, settings.radialReach],
+        o: [blend(-settings.radialReach, settings.radialReach, weight), 0]
+      };
+    }
+    function buildOutline(settings) {
+      const r = settings.radialReach, k = r * CUBIC;
+      const weight = settings.shiftAmount / 1000;
+      const innerX = blend(-r, r, weight);
+      const innerHandle = blend(-k, k, weight);
+      const node = (p, incoming, outgoing) => ({ p, in: incoming, out: outgoing });
+      return [
+        node([0, -r], [-k, -r], [innerHandle, -r]),
+        node([innerX, 0], [innerX, -k], [innerX, k]),
+        node([0, r], [innerHandle, r], [-k, r]),
+        node([-r, 0], [-r, k], [-r, -k]),
+        { closed: true }
+      ];
+    }
+  ]]></behavior>
+</shapeDefinition>

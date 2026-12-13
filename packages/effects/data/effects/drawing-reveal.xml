@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.drawing-reveal" title="Drawing Reveal" summary="Shows only the slice of a vector stroke between the start and end percentages." family="outlines" keywords="drawing,stroke,line,progress,vector">
+<settings>
+<numeric key="startingPoint" value="0.0" minimum="0.0" maximum="100.0" increment="0.1" label="Starting Point" />
+<numeric key="endingPoint" value="100.0" minimum="0.0" maximum="100.0" increment="0.1" label="Ending Point" />
+</settings>
+</effectDefinition>

@@ -1,0 +1,158 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.contour-band-pattern" title="Contour Band Pattern" summary="Blurs the layer into a height field, then stacks lit horizontal contour strips following it." family="patterns" keywords="pattern,procedural">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="blurBuffer" sourceKind="passBuffer" />
+<media key="blurScratchBuffer" sourceKind="passBuffer" />
+<media key="blurFinalBuffer" sourceKind="passBuffer" />
+        <numeric key="quantity" value="10.0" minimum="0.5" maximum="200.0" label="Quantity" increment="0.1" />
+        <numeric key="verticalSize" value="1.0" minimum="0.0" maximum="15.0" label="Vertical Size" increment="0.01" />
+        <numeric key="tiltAngle" value="0.0" minimum="-3600.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <numeric key="strokeThickness" value="0.005" minimum="0" maximum="1" label="Stroke Thickness" increment="0.001" />
+        <numeric key="cycleOffset" value="0.0" minimum="-1000.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+        <color key="edgeColour" value="#223355" label="Edge Colour" />
+        <color key="colourSlot1" value="#FF9933" label="Colour Slot 1" />
+        <color key="colourSlot2" value="#AA3399" label="Colour Slot 2" />
+        <color key="lightColour" value="#FFFFFF" label="Light Colour" />
+        <numeric key="lightTilt" value="0.0" minimum="0.0" maximum="3600.0" label="Light Tilt" valueKind="degrees" increment="0.5" />
+        <constant key="strength" value="0.3" />
+        <choice key="verticalSizeMap" value="1" label="Vertical Size Map">
+            <option label="Opacity" value="0" />
+            <option label="Brightness" value="1" />
+        </choice>
+        <toggle key="limitToLayer" label="Limit to Layer" value="true" />
+    </settings>
+    <renderPasses>
+<renderPass writesTo="blurBuffer" />
+<renderPass writesTo="blurScratchBuffer" />
+<renderPass writesTo="blurFinalBuffer" />
+<renderPass />
+</renderPasses>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Contour strips: the layer is blurred first so strip edges can follow
+    // a smooth height field, then horizontal bands are stacked and lit.
+    vec4 blurLine(sampler2D tex, vec2 uv, vec2 axis) {
+        float radius = strength * 0.0475 * length(previewSizePixels);
+        if (radius < 0.5) return sampleTexture(tex, uv);
+        vec2 stepUv = axis / screenSizePixels;
+        vec4 total = sampleTexture(tex, uv);
+        float weightTotal = 1.0;
+        // Quadratically spaced taps with a bell weight of our own shaping.
+        for (int tap = 1; tap <= 16; tap++) {
+            float fraction = float(tap) / 16.0;
+            float offset = radius * fraction * fraction;
+            float weight = exp(-2.303 * fraction * fraction * fraction * fraction);
+            total += (sampleTexture(tex, uv + stepUv * offset)
+                    + sampleTexture(tex, uv - stepUv * offset)) * weight;
+            weightTotal += 2.0 * weight;
+        }
+        return total / weightTotal;
+    }
+
+    bool blurPasses() {
+        if (passNumber == 0) {
+            gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+            return true;
+        }
+        if (passNumber == 1) {
+            gl_FragColor = blurLine(blurBuffer.image, screenUv, vec2(1.0, 0.0));
+            return true;
+        }
+        if (passNumber == 2) {
+            gl_FragColor = blurLine(blurScratchBuffer.image, screenUv, vec2(0.0, 1.0));
+            return true;
+        }
+        return false;
+    }
+
+    vec2 rotatePoint(vec2 point, float angle) {
+        float cosine = cos(angle);
+        float sine = sin(angle);
+        return mat2(cosine, sine, -sine, cosine) * point;
+    }
+
+    vec2 layerToScreen(vec2 layerPoint) {
+        return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+    }
+
+    vec4 compositeOver(vec4 under, vec4 top) {
+        return under * (1.0 - top.a) + top;
+    }
+
+    vec4 premultiplied(vec4 colour) {
+        return vec4(colour.rgb * colour.a, colour.a);
+    }
+
+    float heightOf(vec4 pixel) {
+        float value = verticalSizeMap == 0
+            ? pixel.a
+            : dot(pixel.rgb, vec3(0.2126, 0.7152, 0.0722));
+        return reverseOutput ? value : 1.0 - value;
+    }
+
+    void main() {
+        if (blurPasses()) return;
+        float stripAngle = (tiltAngle + 180.0) * 0.0174532925;
+        float lightAngle = lightTilt * 0.0174532925;
+        vec2 lightDirection = vec2(cos(lightAngle), sin(lightAngle));
+        float bandSize = 1.0 / quantity;
+        float phaseShift = (cycleOffset + 0.055) / 10.0 + 0.5 / layerSizePixels.y;
+        vec2 frame = rotatePoint(layerUv - 0.5, stripAngle) + 0.5;
+        frame.y += phaseShift;
+        float pixelStep = 1.0 / min(layerSizePixels.x, layerSizePixels.y);
+        float sideReach = pixelStep * 4.0 * max(1.0, verticalSize);
+        float edgeSoftness = pixelStep / quantity / verticalSize;
+        float baseEdge = strokeThickness / verticalSize * quantity / 20.0;
+        float withinBand = mod(frame.y, bandSize);
+        float bandFraction = withinBand / bandSize;
+
+        vec4 accumulated = vec4(0.0);
+        for (float bandIndex = -1.0; bandIndex < verticalSize + 1.0; bandIndex += 1.0) {
+            vec2 stripPoint = frame;
+            stripPoint.y += bandSize * bandIndex - withinBand - phaseShift;
+            vec2 samplePoint = rotatePoint(stripPoint - 0.5, -stripAngle) + 0.5;
+            float stripY = 1.0 - ((1.0 - bandFraction) + bandIndex) / verticalSize;
+
+            vec4 centrePixel = sampleTexture(sourceLayer.image, layerToScreen(samplePoint));
+            float centreHeight = heightOf(centrePixel);
+            float leftHeight = heightOf(sampleTexture(
+                blurFinalBuffer.image, layerToScreen(samplePoint + vec2(-sideReach, 0.0))));
+            float rightHeight = heightOf(sampleTexture(
+                blurFinalBuffer.image, layerToScreen(samplePoint + vec2(sideReach, 0.0))));
+
+            vec2 slope = vec2(2.0 * sideReach,
+                              (rightHeight - leftHeight) * bandSize * verticalSize);
+            vec2 surfaceNormal = normalize(vec2(slope.y, -slope.x));
+            float steepness = abs(slope.y) / abs(slope.x);
+            float edgeHalf = baseEdge * (1.0 + steepness * 0.5);
+            float edgeLine = smoothstep(centreHeight - edgeHalf - edgeSoftness,
+                                        centreHeight - edgeHalf, stripY)
+                           * smoothstep(centreHeight + edgeHalf + edgeSoftness,
+                                        centreHeight + edgeHalf, stripY);
+            vec4 litEdge = saturate(mix(edgeColour,
+                                        compositeOver(edgeColour, premultiplied(lightColour)),
+                                        saturate(dot(surfaceNormal, lightDirection)))
+                                    * saturate(edgeLine));
+
+            float fillGate = smoothstep(centreHeight - 0.02, centreHeight + 0.01, stripY);
+            vec4 stripFill;
+            if (verticalSizeMap == 0) {
+                stripFill = mix(compositeOver(centrePixel, premultiplied(colourSlot1)),
+                                compositeOver(centrePixel, premultiplied(colourSlot2)),
+                                stripY) * fillGate;
+            } else {
+                stripFill = mix(premultiplied(colourSlot1),
+                                premultiplied(colourSlot2), stripY) * fillGate;
+            }
+            if (limitToLayer) {
+                stripFill *= centrePixel.a;
+                litEdge *= centrePixel.a;
+            }
+            accumulated = compositeOver(compositeOver(accumulated, stripFill), litEdge);
+        }
+        gl_FragColor = accumulated;
+    }
+    ]]></program>
+</effectDefinition>

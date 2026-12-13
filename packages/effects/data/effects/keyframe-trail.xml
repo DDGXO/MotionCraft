@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.keyframe-trail" title="Keyframe Trail" summary="Echoes the layer from other keyframes over a set duration, in front of or behind itself." family="motion" keywords="time">
+<settings>
+<numeric key="durationInSeconds" value="0.5" minimum="-60.0" maximum="60.0" label="Duration in Seconds" increment="0.001" />
+<numeric key="quantity" value="1" minimum="0" maximum="20" increment="1" label="Quantity" />
+<numeric key="opacity" value="1" minimum="0" maximum="1" increment="0.01" label="Opacity" />
+<choice key="compositeAmount" value="1" label="Composite Amount">
+<option label="On Top" value="0" />
+<option label="Behind the Layer" value="1" />
+</choice>
+</settings>
+</effectDefinition>

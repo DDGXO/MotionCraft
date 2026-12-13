@@ -1,0 +1,119 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.random-copies" title="Random Copies" summary="Copies land at random spots inside a disc, each with its own turn and scale." family="copies" keywords="repeat,random" allowsOverdraw="true" maximumOverdraw="20">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="quantity" value="20" minimum="0" maximum="150" increment="1" label="Quantity" />
+        <numeric key="radialReach" value="300" minimum="0" maximum="2000.0" label="Radial Reach" increment="1" />
+        <numeric key="patternEvolution" minimum="0" maximum="2000" increment="0.01" value="0" label="Pattern Evolution" />
+        <numeric key="randomSeed" minimum="0" maximum="5" increment="0.01" value="0" label="Random Seed" />
+        <vector2 key="shiftAmount" value="0.0,0.0" label="Shift Amount" />
+        <numeric key="tiltAngle" value="0.0" minimum="-1800.0" maximum="1800.0" label="Tilt Angle" valueKind="degrees" increment="1" />
+        <numeric key="sizeFactor" value="1.0" minimum="0" maximum="10.0" label="Size Factor" increment="0.01" />
+        <numeric key="opacity" value="1" minimum="0" maximum="1" increment="0.001" label="Opacity" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <range key="mixAmount" value="0.00" minimum="0.0" maximum="2" label="Mix Amount" />
+        <toggle key="alternateCopiesCount" value="false" label="Alternate Copies Count" />
+        <numeric key="startingPoint" value="0.0" minimum="0.0" maximum="1.0" valueKind="percentage" increment="0.001" label="Starting Point" />
+        <numeric key="endingPoint" value="1.0" minimum="0.0" maximum="1.0" valueKind="percentage" increment="0.001" label="Ending Point" />
+        <numeric key="cycleOffset" value="0.0" minimum="-1.0" maximum="2.0" valueKind="percentage" increment="0.001" label="Cycle Offset" />
+        <range key="easeInAmount" value="0" minimum="-1" maximum="1" label="Ease In Amount" increment="0.01" valueKind="percentage" />
+        <range key="easeOutAmount" value="0" minimum="-1" maximum="1" label="Ease Out Amount" increment="0.01" valueKind="percentage" />
+        <numeric key="overlapAmount" value="0" minimum="0" maximum="10" label="Overlap Amount" increment="0.01" valueKind="percentage" />
+        <choice key="outlineShape" value="0" label="Outline Shape">
+            <option label="Ramp Curve" value="0" />
+            <option label="Square Shape" value="1" />
+            <option label="Smooth Curve" value="2" />
+            <option label="Triangle Wave" value="3" />
+        </choice>
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+        <toggle key="shuffledOrder" value="false" label="Shuffled Order" />
+        <numeric key="randomSeed2" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    </settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float hashUnit(float seedValue) {
+    return fract(sin(seedValue * 12.9898 + 78.233) * 43758.5453123);
+}
+float sceneUnit() {
+    return screenSizePixels.y / max(sceneSizePixels.y, 1.0);
+}
+vec2 fragmentPoint() {
+    vec2 local = (layerUv - 0.5) * layerSizePixels;
+    return vec2(local.x, -local.y);
+}
+// Sample the layer as one copy centred at `centre` (layer pixels, y up),
+// turned by angleDeg and scaled by scaleFactor.
+vec4 fetchCopy(vec2 point, vec2 centre, float angleDeg, float scaleFactor) {
+    if (scaleFactor <= 0.0001) return vec4(0.0);
+    float radians = -angleDeg * 0.0174532925;
+    float c = cos(radians);
+    float s = sin(radians);
+    mat2 inverseTurn = mat2(c, s, -s, c);
+    vec2 local = inverseTurn * (point - centre) / scaleFactor;
+    if (any(greaterThan(abs(local), layerSizePixels))) return vec4(0.0);
+    vec2 uv = vec2(0.5) + vec2(local.x, -local.y)
+        / max(layerSizePixels, vec2(1.0));
+    return sampleTexture(sourceLayer.image,
+        (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy);
+}
+// Place a copy behind everything accumulated so far (index 0 stays on top).
+vec4 placeBehind(vec4 accumulated, vec4 copy) {
+    return accumulated + copy * (1.0 - accumulated.a);
+}
+
+float rangeFactor(float index, float total) {
+    float u = total <= 1.0 ? 0.0 : index / (total - 1.0);
+    if (shuffledOrder)
+        u = hashUnit(index * 17.31 + randomSeed2 * 91.7 + 4.13);
+    float span = max(endingPoint - startingPoint, 0.0001);
+    float x = (u - startingPoint) / span + cycleOffset;
+    x = cycleOffset == 0.0 ? clamp(x, 0.0, 1.0) : fract(x);
+    x = clamp(x * (1.0 + overlapAmount) - overlapAmount * 0.5, 0.0, 1.0);
+    if (outlineShape == 1) x = step(0.5, x);
+    else if (outlineShape == 2) x = x * x * (3.0 - 2.0 * x);
+    else if (outlineShape == 3) x = 1.0 - abs(2.0 * x - 1.0);
+    if (easeInAmount != 0.0)
+        x = pow(max(x, 0.0), max(1.0 + easeInAmount, 0.05));
+    if (easeOutAmount != 0.0)
+        x = 1.0 - pow(max(1.0 - x, 0.0), max(1.0 + easeOutAmount, 0.05));
+    if (reverseOutput) x = 1.0 - x;
+    return clamp(x, 0.0, 1.0);
+}
+vec4 finishCopy(vec4 colour, float factor, float index) {
+    float blend = clamp(mixAmount * factor, 0.0, 1.0);
+    if (alternateCopiesCount && mod(index, 2.0) < 0.5) blend = 0.0;
+    colour.rgb = mix(colour.rgb, chosenColour.rgb * colour.a, blend);
+    return colour * mix(1.0, opacity, factor);
+}
+
+vec2 scatterPoint(float index, float evolutionStep) {
+    float seedBase = index * 39.425 + randomSeed * 17.17
+        + evolutionStep * 61.7;
+    return vec2(hashUnit(seedBase), hashUnit(seedBase + 13.73));
+}
+void main() {
+    vec2 point = fragmentPoint();
+    float unit = sceneUnit();
+    float total = min(floor(quantity), 150.0);
+    vec4 result = vec4(0.0);
+    float evolutionFloor = floor(patternEvolution);
+    float evolutionFrac = patternEvolution - evolutionFloor;
+    for (int step = 0; step < 150; step++) {
+        float index = float(step);
+        if (index >= total) break;
+        float factor = rangeFactor(index, total);
+        vec2 scatter = mix(scatterPoint(index, evolutionFloor),
+                           scatterPoint(index, evolutionFloor + 1.0),
+                           evolutionFrac);
+        float angle = scatter.x * 6.2831853;
+        vec2 centre = vec2(cos(angle), sin(angle))
+            * radialReach * sqrt(scatter.y) * unit
+            + shiftAmount * factor * unit;
+        vec4 copy = fetchCopy(point, centre, tiltAngle * factor,
+                              mix(1.0, sizeFactor, factor));
+        if (copy.a > 0.0)
+            result = placeBehind(result, finishCopy(copy, factor, index));
+    }
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.scale-helper" title="Scale Helper" summary="Scaling aid on a chosen axis, damping motion that fights or follows the Y direction." family="motion" keywords="transform,linked">
+<settings>
+<choice key="axisDirection" value="3" label="Axis Direction">
+<option label="Horizontal Value" value="0" />
+<option label="Vertical Value" value="1" />
+<option label="Horizontal and Vertical" value="2" activates="motionDamping" />
+<option label="Horizontal and Flipped Vertical" value="3" activates="motionDamping" />
+</choice>
+<numeric key="sizeFactor" value="1.0" minimum="0.0" maximum="1000.0" increment="0.001" label="Size Factor" valueKind="percentage" />
+<numeric key="motionDamping" value="1.0" minimum="0.0" maximum="1000.0" increment="0.01" label="Motion Damping" valueKind="percentage" initiallyEnabled="false" />
+</settings>
+<behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const size = settings.sizeFactor;
+  const damping = settings.motionDamping;
+  let factors = null;
+  if (settings.axisDirection === 0) factors = [size, 1];
+  else if (settings.axisDirection === 1) factors = [1, size];
+  else if (settings.axisDirection === 2) {
+    factors = [size, size * damping];
+  } else if (settings.axisDirection === 3) {
+    factors = [size, 1 - (size - 1) * damping];
+  }
+  if (factors) {
+    layer.transform.scale.x *= factors[0];
+    layer.transform.scale.y *= factors[1];
+  }
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

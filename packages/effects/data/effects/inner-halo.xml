@@ -1,0 +1,94 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.inner-halo" title="Inner Halo" summary="Light creeping inward from the layer edge, fading the farther it gets from the boundary." family="glow-shadow" keywords="edge,drawing,neon">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+<numeric key="radialReach" value="50.0" minimum="0.0" maximum="400.0" increment="0.1" label="Radial Reach" />
+<numeric key="opacity" value="0.75" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<numeric key="edgeFirmness" value="0.2" minimum="0.0" maximum="1.0" increment="0.01" label="Edge Firmness" />
+<color key="haloGlowColour" value="#FFFFAA" label="Halo Glow Colour" />
+<choice key="mixingMethod" value="2" label="Mixing Method">
+<option label="Standard" value="0" />
+<option label="Multiply Amount" value="1" />
+<option label="Screen Blend" value="2" />
+</choice>
+</settings>
+<renderPasses><renderPass writesTo="horizontalDistanceBuffer" /><renderPass /></renderPasses>
+<program programKind="fragment"><![CDATA[
+// Inner halo from a two-pass distance search: rows first record the
+// distance to the nearest empty texel, then columns combine those
+// into the distance to empty space in any direction.
+// Distances travel between passes as a fraction of the search
+// cap, split across two 8-bit channels: whole 1/255 steps in the
+// first channel, the leftover fraction of a step in the second.
+// Alpha below one 8-bit step counts as empty.
+const float EMPTY_ALPHA = 1.0 / 255.0;
+vec2 packDistance(float dist, float cap) {
+    float steps = clamp(dist / cap, 0.0, 1.0) * 65025.0;
+    float whole = floor(steps / 255.0);
+    return vec2(whole, steps - whole * 255.0) / 255.0;
+}
+float unpackDistance(vec2 packed, float cap) {
+    return dot(packed, vec2(255.0, 1.0)) / 255.0 * cap;
+}
+float frameUnit(vec2 dims) {
+    // Reach is measured against a frame whose average side is
+    // 1024 pixels, so the same setting looks alike at any size.
+    return (dims.x + dims.y) / 2048.0;
+}
+vec2 horizontalDistances(float reach, float stride, int span, vec2 texel) {
+    vec2 nearest = vec2(reach * 2.0);
+    for (int step = -span; step < span; step++) {
+        float dx = float(step) * stride;
+        float alpha = sampleTexture(sourceLayer.image,
+            vec2(screenUv.s + dx * texel.x, screenUv.t)).a;
+        nearest.x = min(nearest.x, alpha > 0.0 ? abs(dx) : reach * 2.0);
+        nearest.y = min(nearest.y,
+            alpha < EMPTY_ALPHA ? abs(dx) : reach * 2.0);
+    }
+    return nearest;
+}
+float verticalEmptyDistance(float cap, float stride, int span, vec2 texel) {
+    float nearest = cap * 2.0;
+    for (int step = -span; step < span; step++) {
+        float dy = float(step) * stride;
+        vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+            vec2(screenUv.s, screenUv.t + dy * texel.y));
+        nearest = min(nearest,
+            length(vec2(unpackDistance(stored.ba, cap), abs(dy))));
+    }
+    return nearest;
+}
+
+void main() {
+    if (radialReach < 0.5) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv.st);
+        return;
+    }
+    vec2 dims = textureSizeOf(sourceLayer.dimensions);
+    float scaled = radialReach * frameUnit(dims);
+    // Tap spacing grows with the fourth root of the reach, keeping
+    // the search near forty taps per side however wide the halo is.
+    float stride = max(sqrt(sqrt(max(scaled, 0.0))), scaled / 40.0);
+    int span = max(1, int(scaled / max(stride, 1e-5)));
+    vec2 texel = 1.0 / dims;
+    float cap = max(scaled * 2.0, 1.0);
+    if (passNumber == 0) {
+        vec2 nearest = horizontalDistances(scaled, stride, span, texel);
+        gl_FragColor = vec4(packDistance(nearest.x, cap),
+                            packDistance(nearest.y, cap));
+        return;
+    }
+    float insideDist = verticalEmptyDistance(cap, stride, span, texel);
+    float glow = smoothstep(scaled + 0.51, edgeFirmness * scaled - 0.51,
+                            insideDist);
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    vec3 plain = base.rgb / max(base.a, 1e-5);
+    vec3 chosen = haloGlowColour.rgb;
+    if (mixingMethod == 1) chosen = plain * haloGlowColour.rgb;
+    else if (mixingMethod == 2)
+        chosen = 1.0 - (1.0 - plain) * (1.0 - haloGlowColour.rgb);
+    gl_FragColor = mix(base, vec4(chosen, 1.0) * base.a, opacity * glow);
+}
+]]></program>
+</effectDefinition>

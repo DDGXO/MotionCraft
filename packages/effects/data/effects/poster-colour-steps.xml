@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.poster-colour-steps" title="Poster Colour Steps" summary="Compresses colour gradation into a few flat levels, shifted by the set amount." family="colour-lab" keywords="colour,retro,pop">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="stepCount" value="10.0" minimum="2.0" maximum="255.0" increment="1" label="Step Count" />
+        <numeric key="shiftAmount" value="0" minimum="-1" maximum="1" increment="0.001" label="Shift Amount" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+    vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+    float shift = shiftAmount + 0.05;
+    vec3 scaled = origin.rgb * stepCount + shift;
+    vec3 stepped = (scaled - fract(scaled) - shift) / stepCount;
+    gl_FragColor = vec4(stepped, origin.a);
+}
+]]></program>
+</effectDefinition>

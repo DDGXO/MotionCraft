@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.rainbow-sheen-coat" title="Rainbow Sheen Coat" summary="Iridescent sheen from domain-warped fractal noise sampled at three scales, one per channel." family="glow-shadow" keywords="procedural,random,fractal">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="zoomFactor" value="2" minimum="0.1" maximum="4.0" label="Zoom Factor" increment="0.005" />
+        <numeric key="softening" value="0.0" minimum="-0.25" maximum=".25" label="Softening" increment="0.001" />
+        <numeric key="distanceAmount" value="5" minimum="0.1" maximum="10.0" label="Distance Amount" increment="0.01" />
+        <numeric key="amplitudeAmount" value="-0.5" minimum="-2.0" maximum="2.0" label="Amplitude Amount" increment="0.001" />
+        <numeric key="brightnessChannel" value="1" minimum="0.1" maximum="2.0" label="Brightness Channel" increment="0.005" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Iridescent sheen: domain-warped fractal noise sampled at three
+    // scales for the three colour channels.
+    float latticeValue(vec2 corner) {
+        vec2 scrambled = fract(corner * vec2(0.1031, 0.1030));
+        scrambled += dot(scrambled, scrambled.yx + 33.33);
+        return fract((scrambled.x + scrambled.y) * scrambled.x);
+    }
+
+    float smoothField(vec2 point) {
+        vec2 cell = floor(point);
+        vec2 local = fract(point);
+        vec2 curve = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+        float lower = mix(latticeValue(cell), latticeValue(cell + vec2(1.0, 0.0)), curve.x);
+        float upper = mix(latticeValue(cell + vec2(0.0, 1.0)),
+                          latticeValue(cell + vec2(1.0, 1.0)), curve.x);
+        return mix(lower, upper, curve.y);
+    }
+
+    float sheenField(vec2 point) {
+        float total = brightnessChannel + 0.175;
+        float amplitude = amplitudeAmount;
+        float scale = zoomFactor;
+        mat2 octaveTurn = mat2(0.8, -0.6, 0.6, 0.8);
+        vec2 rotated = point;
+        for (int level = 0; level < 4; level++) {
+            total += amplitude * smoothField(rotated * scale);
+            rotated = rotated * octaveTurn;
+            scale *= distanceAmount;
+            amplitude *= 0.45 - softening;
+        }
+        return total;
+    }
+
+    void main() {
+        if (sampleTexture(sourceLayer.image, screenUv).a <= 0.0001) discard;
+        vec2 offset = -shiftAmount / 500.0;
+        vec2 point = ((vec2(screenUv.x, 1.0 - screenUv.y) * screenSizePixels)
+                      - layerCenterPixels) / layerSizePixels;
+        point.y *= layerSizePixels.y / layerSizePixels.x;
+        vec2 seed = vec2(point.y + offset.y, point.x + offset.x);
+        vec2 flow = vec2(point.x * sheenField(seed * 2.1),
+                         point.y * sheenField(seed * 3.4));
+        gl_FragColor = vec4(sheenField(flow * 3.1),
+                            sheenField(flow),
+                            sheenField(flow * 0.4), 1.0);
+    }
+    ]]></program>
+</effectDefinition>

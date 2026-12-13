@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.light-halo" title="Light Halo" summary="Brightest parts radiate soft light into their surroundings, downsampled and blurred." family="glow-shadow" keywords="colour" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <numeric key="diffusionAmount" value="0.25" minimum="0.0" maximum="2.0" label="Diffusion Amount" increment="0.005" />
+        <numeric key="cutoffLevel" value="0.7" minimum="0.0" maximum="1.0" label="Cutoff Level" increment="0.001" />
+        <numeric key="forceLevel" value="1.0" minimum="0.0" maximum="5.0" increment="0.01" label="Force Level" />
+        <color key="chosenColour" value="#FF5566" label="Chosen Colour" />
+        <range key="mixAmount" value="0.25" minimum="0.0" maximum="1" label="Mix Amount" valueKind="percentage" />
+        <numeric key="outerHalo" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Outer Halo" />
+        <numeric key="opacity" value="0.75" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="downsampledLayer" sourceKind="passBuffer" downscaleFactor="2" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+        <media key="verticalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="downsampledLayer" />
+        <renderPass writesTo="horizontalBlurBuffer" />
+        <renderPass writesTo="verticalBlurBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec4 stageSample(vec2 uv) {
+    return passNumber == 1 ? sampleTexture(downsampledLayer.image, uv)
+                           : sampleTexture(horizontalBlurBuffer.image, uv);
+}
+vec4 gaussianSpread(vec2 stepUv, vec2 uv, float reach) {
+    if (diffusionAmount <= 0.0) return vec4(0.0);
+    float sigma = reach / 2.14596602;
+    vec4 total = stageSample(uv);
+    float weightSum = 1.0;
+    for (float k = 1.0; k <= reach; k += 1.0) {
+        float w = exp(-(k * k) / (2.0 * sigma * sigma));
+        vec2 left = clamp(uv - stepUv * k, vec2(0.0), vec2(1.0));
+        vec2 right = clamp(uv + stepUv * k, vec2(0.0), vec2(1.0));
+        total += (stageSample(left) + stageSample(right)) * w;
+        weightSum += 2.0 * w;
+    }
+    return total / weightSum;
+}
+vec4 brightPart(vec4 fill) {
+    float level = dot(fill.rgb, vec3(0.2126, 0.7152, 0.0722));
+    return level > cutoffLevel ? mix(fill, chosenColour * fill.a, mixAmount) : vec4(0.0);
+}
+void main() {
+    float reach = diffusionAmount * 1.14 / 24.0 * length(previewSizePixels);
+    if (passNumber == 0) {
+        gl_FragColor = brightPart(sampleTexture(sourceLayer.image, screenUv.st));
+    } else if (passNumber == 1) {
+        gl_FragColor = gaussianSpread(vec2(1.0 / downsampledLayer.dimensions.x, 0.0), screenUv.st, reach);
+    } else if (passNumber == 2) {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv.st);
+        vec4 light = diffusionAmount <= 0.0 ? brightPart(base)
+            : gaussianSpread(vec2(0.0, 1.0 / horizontalBlurBuffer.dimensions.y), screenUv.st, reach);
+        vec3 lightRgb = light.rgb / max(light.a, 0.0001) * forceLevel;
+        float haloWidth = 0.15;
+        float ring = (1.0 - ramp(0.0, haloWidth, abs(light.a - haloWidth))) * outerHalo;
+        vec3 extra = mix(lightRgb / haloWidth * outerHalo, chosenColour.rgb * outerHalo, mixAmount);
+        lightRgb += extra * ring;
+        vec3 baseRgb = base.rgb / max(base.a, 0.0001);
+        vec3 combined = baseRgb + lightRgb - baseRgb * lightRgb;
+        vec4 layer = vec4(combined, 1.0) * min(base.a, light.a) * opacity;
+        gl_FragColor = base * (1.0 - layer.a) + layer;
+    } else {
+        gl_FragColor = sampleTexture(verticalBlurBuffer.image, screenUv.st);
+    }
+}
+]]></program>
+</effectDefinition>

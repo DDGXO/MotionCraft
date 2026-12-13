@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.text-motion-transform" title="Text Motion Transform" summary="Letters, words, or lines in a chosen range shifted, turned, and resized." family="words" keywords="text,kinetic">
+  <settings>
+    <numeric key="startingPoint" value="0.0" minimum="0.0" maximum="1.0" valueKind="percentage" increment="0.001" label="Starting Point" />
+    <numeric key="endingPoint" value="1.0" minimum="0.0" maximum="1.0" valueKind="percentage" increment="0.001" label="Ending Point" />
+    <numeric key="cycleOffset" value="0.0" minimum="-1.0" maximum="2.0" valueKind="percentage" increment="0.001" label="Cycle Offset" />
+    <choice key="singleComponent" value="1" label="Single Component">
+      <option label="Contour Amount" value="0" />
+      <option label="Single Letter" value="1" />
+      <option label="Whole Word" value="2" />
+      <option label="Single Line" value="3" />
+    </choice>
+    <choice key="anchorPoint" value="0" label="Anchor Point">
+      <option label="Current Layer" value="0" />
+      <option label="Single Component" value="1" />
+    </choice>
+    <vector2 key="shiftAmount" value="0.0,0.0" label="Shift Amount" />
+    <numeric key="tiltAngle" value="0.0" minimum="-1800.0" maximum="1800.0" label="Tilt Angle" valueKind="degrees" increment="0.1" />
+    <numeric key="sizeFactor" value="0.0" minimum="-1.0" maximum="10.0" label="Size Factor" increment="0.01" />
+    <numeric key="elongation" value="0.0" minimum="-1.0" maximum="10.0" label="Elongation" increment="0.01" />
+    <numeric key="opacity" value="0" minimum="-1" maximum="1" increment="0.001" label="Opacity" />
+    <toggle key="overrideFillColour" value="false" label="Override Fill Colour" />
+    <color key="fillColour" value="#00FF00" label="Fill Colour" />
+    <range key="easeInAmount" value="0" minimum="-1" maximum="1" label="Ease In Amount" increment="0.01" valueKind="percentage" />
+    <range key="easeOutAmount" value="0" minimum="-1" maximum="1" label="Ease Out Amount" increment="0.01" valueKind="percentage" />
+    <numeric key="overlapAmount" value="0" minimum="0" maximum="10" label="Overlap Amount" increment="0.01" valueKind="percentage" />
+    <choice key="outlineShape" value="0" label="Outline Shape">
+      <option label="Square Shape" value="0" />
+      <option label="Smooth Curve" value="1" />
+      <option label="Triangle Wave" value="2" />
+    </choice>
+    <toggle key="shuffledOrder" value="false" label="Shuffled Order" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+  </settings>
+</effectDefinition>

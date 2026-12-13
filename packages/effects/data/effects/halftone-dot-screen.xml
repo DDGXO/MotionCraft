@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.halftone-dot-screen" title="Halftone Dot Screen" summary="Screens brightness into two-colour dots on a rotated grid, sized by tone." family="outlines" keywords="drawing,pop">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="level" value="100" minimum="0" maximum="500" label="Level" increment="0.1" />
+        <numeric key="effectPower" value="0.5" minimum="0" maximum="1" label="Effect Power" increment="0.001" />
+        <numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <numeric key="cycleOffset" value="0.5" minimum="-1000" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+        <color key="colourSlot1" value="#113355" label="Colour Slot 1" />
+        <color key="colourSlot2" value="#FFEEDD" label="Colour Slot 2" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec2 spinPoint(vec2 point, float radians) {
+    float c = cos(radians);
+    float s = sin(radians);
+    return vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+}
+// Grid space for a screen angle: aspect corrected, rotated, centred on layer.
+vec2 gridSpace(float angleDeg) {
+    float aspect = screenSizePixels.y / screenSizePixels.x;
+    vec2 centred = (screenUv - layerCenterUv) * vec2(1.0, aspect);
+    return spinPoint(centred, -angleDeg * 0.0174533);
+}
+vec2 gridToScreen(vec2 grid, float angleDeg) {
+    float aspect = screenSizePixels.y / screenSizePixels.x;
+    return spinPoint(grid, angleDeg * 0.0174533) / vec2(1.0, aspect)
+        + layerCenterUv;
+}
+// Nearest cell centre in measured units, plus offset from it.
+vec2 cellCentre(vec2 measured, out vec2 offset) {
+    vec2 centre = floor(measured + 0.5);
+    offset = measured - centre;
+    return centre;
+}
+
+void main() {
+    vec2 grid = gridSpace(tiltAngle);
+    vec2 measured = grid * level;
+    float rowStagger = step(1.0, mod(measured.y + 0.5, 2.0)) * cycleOffset;
+    vec2 offset;
+    vec2 centre = cellCentre(measured + vec2(rowStagger, 0.0), offset);
+    centre.x -= rowStagger;
+    vec2 sampleUv = gridToScreen(centre / level, tiltAngle);
+    vec4 sampled = sampleTexture(sourceLayer.image, sampleUv);
+    float brightness = dot(sampled.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float ink = smoothstep(0.4, 0.6,
+        brightness + (1.0 - sampled.a) + length(offset) + effectPower - 0.5);
+    float alpha = sampleTexture(sourceLayer.image, screenUv).a;
+    gl_FragColor = mix(colourSlot1, colourSlot2, ink) * alpha;
+}
+]]></program>
+</effectDefinition>

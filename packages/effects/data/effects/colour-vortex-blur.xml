@@ -1,0 +1,87 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-vortex-blur" title="Colour Vortex Blur" summary="Swirls the layer around a centre while splitting colour channels into fringes as it blurs." family="soft-focus" keywords="distort,fun,blur">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="effectPower" value="0.1" minimum="-0.5" maximum="0.5" label="Effect Power" increment="0.001" />
+        <numeric key="radialReach" value="0.3" minimum="0.0" maximum="0.8" label="Radial Reach" increment="0.01" />
+        <numeric key="colourFringing" value="0.15" minimum="-1.0" maximum="1.0" increment="0.01" label="Colour Fringing" />
+        <choice key="middlePoint2" value="1" label="Middle Point">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+        </choice>
+        <choice key="operatingMethod" value="2" label="Operating Method">
+            <option label="Light Amount" value="2" />
+            <option label="Dark Output" value="3" />
+            <option label="Mask Amount" value="0" />
+            <option label="Brightness Channel" value="1" />
+        </choice>
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float twistAmount(float power) {
+  float triangle = power <= 0.5 ? power * 2.0 : 2.0 - power * 2.0;
+  return triangle;
+}
+vec4 spiralGather(float power) {
+  vec2 anchor = vec2(layerCenterPixels.x + middlePoint.x,
+                     screenSizePixels.y - layerCenterPixels.y - middlePoint.y)
+              / screenSizePixels;
+  vec2 aspect = screenSizePixels.y > screenSizePixels.x
+    ? vec2(1.0, screenSizePixels.y / screenSizePixels.x)
+    : vec2(screenSizePixels.x / screenSizePixels.y, 1.0);
+  vec2 plane = (screenUv - anchor) * aspect;
+  float radius = length(plane);
+  if (radius >= radialReach || radialReach <= 0.0) {
+    return sampleTexture(sourceLayer.image, plane / aspect + anchor);
+  }
+  float depth = (radialReach - radius) / radialReach;
+  float triangle = twistAmount(power);
+  float arcPixels = abs(radius * depth * depth * triangle * 25.13272
+                        * textureSizeOf(sourceLayer.dimensions).x * 10.0);
+  int taps = int(clamp(arcPixels, 1.01, 2000.01));
+  float startRing = max(radialReach - abs(effectPower) * depth, radius);
+  vec4 acc = vec4(0.0);
+  float taken = 0.0;
+  int steps = int((radialReach - startRing) * float(taps)) + 1;
+  for (int i = 0; i < steps; i++) {
+    float ring = startRing + float(i) / float(taps);
+    float falloff = (radialReach - ring) / radialReach;
+    float turn = falloff * falloff * triangle * 25.13272;
+    float shrink = 1.0 - float(i) / float(taps);
+    vec2 point = plane * shrink;
+    float c = cos(turn); float s = sin(turn);
+    vec2 spun = vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+    acc += sampleTexture(sourceLayer.image, spun / aspect + anchor);
+    taken += 1.0;
+  }
+  return acc / max(taken, 1.0);
+}
+
+void main() {
+  vec3 split = middlePoint2 == 0 ? vec3(0.0, -1.0, 1.0)
+             : middlePoint2 == 1 ? vec3(-1.0, 0.0, 1.0)
+                                 : vec3(-1.0, 1.0, 0.0);
+  split *= colourFringing;
+  vec4 redPass = spiralGather((1.0 + split.r) * effectPower);
+  vec4 greenPass = spiralGather((1.0 + split.g) * effectPower);
+  vec4 bluePass = spiralGather((1.0 + split.b) * effectPower);
+  vec4 combined = vec4(redPass.r, greenPass.g, bluePass.b,
+                       (redPass.a + greenPass.a + bluePass.a) / 3.0);
+  vec4 middle = middlePoint2 == 0 ? redPass
+              : middlePoint2 == 1 ? greenPass : bluePass;
+  if (operatingMethod == 0) {
+    gl_FragColor = combined * middle.a;
+  } else if (operatingMethod == 1) {
+    float brightness = dot(middle.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec4 channelMean = vec4(combined.rgb / 3.0,
+                            (combined.r + combined.g + combined.b) / 3.0);
+    gl_FragColor = vec4(brightness) + channelMean * (1.0 - brightness);
+  } else if (operatingMethod == 2) {
+    gl_FragColor = vec4(combined.rgb, middle.a);
+  } else {
+    gl_FragColor = combined * combined.a;
+  }
+}
+]]></program>
+</effectDefinition>

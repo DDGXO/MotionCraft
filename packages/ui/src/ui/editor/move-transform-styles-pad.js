@@ -1,0 +1,163 @@
+import {
+  PANEL_BACKGROUND,
+  BORDER_COLOR,
+  PRIMARY_TEXT,
+  MUTED_TEXT,
+  EMPHASIS_TEXT,
+  styleRule,
+} from './move-transform-styles-base.js';
+
+export function padRules() {
+  const cornerPositions = {
+    nw: { top: '8px', left: '8px' },
+    ne: { top: '8px', right: '8px' },
+    sw: { bottom: '8px', left: '8px' },
+    se: { bottom: '8px', right: '8px' },
+  };
+  return [
+    styleRule('.mc-mt-center', {
+      flex: '1',
+      display: 'flex',
+      'align-items': 'center',
+      'justify-content': 'center',
+      padding: '8px',
+      position: 'relative',
+      'touch-action': 'none',
+    }),
+    styleRule('.mc-mt-pad', {
+      width: '100%',
+      height: '100%',
+      background:
+        'radial-gradient(circle, rgba(255,255,255,0.06) 1.5px, transparent 1.5px) 0 0 / 18px 18px, #171717',
+      border: `1px solid ${BORDER_COLOR}`,
+      'border-radius': '10px',
+      display: 'flex',
+      'flex-direction': 'column',
+      'align-items': 'center',
+      'justify-content': 'center',
+      cursor: 'crosshair',
+      position: 'relative',
+      overflow: 'hidden',
+    }),
+    styleRule('.mc-mt-pad:active', {
+      'border-color': PRIMARY_TEXT,
+      'background-color': '#131313',
+    }),
+    styleRule('.mc-mt-pad-guide', {
+      'font-size': '11px',
+      color: MUTED_TEXT,
+      'pointer-events': 'none',
+      display: 'flex',
+      'flex-direction': 'column',
+      'align-items': 'center',
+      gap: '6px',
+      'z-index': '2',
+    }),
+    styleRule('.mc-mt-corner', {
+      position: 'absolute',
+      width: '18px',
+      height: '18px',
+      'pointer-events': 'none',
+      opacity: '0.6',
+      'z-index': '2',
+    }),
+    styleRule('.mc-mt-corner img', {
+      width: '100%',
+      height: '100%',
+      display: 'block',
+    }),
+    ...Object.entries(cornerPositions).map(([cornerName, position]) =>
+      styleRule(`.mc-mt-corner.${cornerName}`, position),
+    ),
+    styleRule('.mc-mt-axis-h', {
+      position: 'absolute',
+      top: '50%',
+      left: '0',
+      right: '0',
+      height: '1px',
+      background: 'rgba(255,255,255,0.08)',
+      'pointer-events': 'none',
+      'z-index': '1',
+    }),
+    styleRule('.mc-mt-axis-v', {
+      position: 'absolute',
+      left: '50%',
+      top: '0',
+      bottom: '0',
+      width: '1px',
+      background: 'rgba(255,255,255,0.08)',
+      'pointer-events': 'none',
+      'z-index': '1',
+    }),
+    styleRule('.mc-mt-axis-tag-x', {
+      position: 'absolute',
+      right: '12px',
+      top: 'calc(50% + 4px)',
+      'font-size': '9px',
+      'font-weight': '700',
+      color: MUTED_TEXT,
+      'pointer-events': 'none',
+      'z-index': '1',
+    }),
+    styleRule('.mc-mt-axis-tag-y', {
+      position: 'absolute',
+      bottom: '12px',
+      left: 'calc(50% + 4px)',
+      'font-size': '9px',
+      'font-weight': '700',
+      color: MUTED_TEXT,
+      'pointer-events': 'none',
+      'z-index': '1',
+    }),
+  ];
+}
+
+export function wheelRules() {
+  return [
+    styleRule('.mc-mt-wheel-wrap', {
+      display: 'flex',
+      'flex-direction': 'column',
+      'align-items': 'center',
+      gap: '6px',
+    }),
+    styleRule('.mc-mt-wheel-val', {
+      'font-size': '13px',
+      'font-weight': '700',
+      color: EMPHASIS_TEXT,
+      'font-family': 'monospace',
+    }),
+    styleRule('.mc-mt-wheel', {
+      width: '130px',
+      height: '130px',
+      'border-radius': '50%',
+      border: `2px solid ${PRIMARY_TEXT}`,
+      background: PANEL_BACKGROUND,
+      position: 'relative',
+      cursor: 'grab',
+      display: 'flex',
+      'align-items': 'center',
+      'justify-content': 'center',
+      'box-shadow': '0 0 16px rgba(169, 169, 169,0.15)',
+    }),
+    styleRule('.mc-mt-wheel:active', { cursor: 'grabbing' }),
+    styleRule('.mc-mt-needle', {
+      position: 'absolute',
+      top: '10px',
+      width: '3px',
+      height: '55px',
+      background: PRIMARY_TEXT,
+      'transform-origin': 'bottom center',
+      'border-radius': '2px',
+      'pointer-events': 'none',
+      'box-shadow': '0 0 6px rgba(169, 169, 169,0.6)',
+    }),
+    styleRule('.mc-mt-wheel-center', {
+      width: '10px',
+      height: '10px',
+      'border-radius': '50%',
+      background: EMPHASIS_TEXT,
+      'pointer-events': 'none',
+      'z-index': '2',
+    }),
+  ];
+}

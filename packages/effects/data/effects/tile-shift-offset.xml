@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.tile-shift-offset" title="Tile Shift Offset" summary="Each tile shifted in a random direction fixed for that tile, blocks broken apart." family="warp" keywords="distort,geometric">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="effectPower" value="0.1" minimum="0.0" maximum="1.0" increment="0.001" label="Effect Power" />
+    <vector2 key="shiftAmount" label="Shift Amount" />
+    <numeric key="quantity" value="10.0" minimum="0.5" maximum="200.0" label="Quantity" increment="0.1" />
+    <vector2 key="elongation" value="1.0, 1.0" minimum="0.01,0.01" maximum="10, 10" label="Elongation" increment="0.01" />
+    <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    float cellRandom(vec2 cell) {
+      float folded = mod(dot(cell, vec2(719.310, 178.233)), 3.14);
+      return fract(sin(folded) * 33758.5453);
+    }
+    vec2 mirrorWrap(vec2 point) {
+      return abs(mod(point - 1.0, 2.0) - 1.0);
+    }
+    vec2 gridAnchor() {
+      vec2 flipped = vec2(screenUv.x, 1.0 - screenUv.y);
+      if (screenCoordinates) {
+        vec2 point = flipped - vec2(0.5);
+        point.x *= screenSizePixels.x / screenSizePixels.y;
+        return point - shiftAmount / 1200.0;
+      }
+      vec2 pixel = flipped * screenSizePixels;
+      return (pixel - layerCenterPixels) / length(layerSizePixels)
+        - shiftAmount / 1200.0;
+    }
+
+    void main() {
+      vec2 point = gridAnchor();
+      float turn = tiltAngle * 0.0174533;
+      vec2 tilted = vec2(
+        point.x * sin(turn) - point.y * cos(turn),
+        point.x * cos(turn) + point.y * sin(turn));
+      vec2 cell = vec2(floor(tilted.x * quantity / elongation.y), floor(tilted.y * quantity / elongation.x));
+      vec2 dice = vec2(
+        cellRandom(vec2(cell.x, cell.y + 3937.7249 * randomSeed)),
+        cellRandom(vec2(cell.x + 328.7319 + 432.7249 * randomSeed,
+          cell.y - 971.382)));
+      vec2 at = mirrorWrap(screenUv
+        + (dice - vec2(0.5)) * 2.0 * effectPower);
+      float ownAlpha = sampleTexture(sourceLayer.image, screenUv).a;
+      gl_FragColor = sampleTexture(sourceLayer.image, at) * ownAlpha;
+    }
+]]></program>
+</effectDefinition>

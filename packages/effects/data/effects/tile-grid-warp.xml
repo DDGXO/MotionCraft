@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.tile-grid-warp" title="Tile Grid Warp" summary="Repeats content into tiles, optionally mirrored and shifted alternately." family="warp" keywords="distort,geometric" allowsOverdraw="true" maximumOverdraw="0.5">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="trimAmount" value="1.0" minimum="0.005" maximum="20.0" label="Trim Amount" increment="0.005" />
+    <numeric key="shiftAmount" value="0.0" minimum="-100.0" maximum="100.0" label="Shift Amount" increment="0.005" />
+    <toggle key="reflection" value="false" label="Reflection" />
+    <toggle key="verticalShift" value="false" label="Vertical Shift" />
+    <numeric key="tiltAngle" value="0.0" minimum="-1800.0" maximum="1800.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    vec2 foldIntoTile(vec2 point) {
+      return reflection ? abs(mod(point - 1.0, 2.0) - 1.0)
+        : fract(point);
+    }
+    void main() {
+      vec2 tile = layerUv;
+      if (verticalShift) {
+        tile.y += step(1.0, mod(tile.x, 2.0)) * shiftAmount;
+      } else {
+        tile.x += step(1.0, mod(tile.y, 2.0)) * shiftAmount;
+      }
+      tile = foldIntoTile(tile);
+      vec2 texel = vec2(1.0) / textureSizeOf(sourceLayer.dimensions);
+      vec2 local = (tile - vec2(0.5)) / (trimAmount + texel * 4.0);
+      float aspect = layerSizePixels.x / layerSizePixels.y;
+      local.x *= aspect;
+      float turn = tiltAngle * 0.0174533;
+      vec2 basis = vec2(cos(turn), sin(turn));
+      local = vec2(dot(local, vec2(basis.x, -basis.y)),
+        dot(local, vec2(basis.y, basis.x)));
+      local.x /= aspect;
+      vec2 at = (vec4(local + 0.5, 0.0, 1.0)
+        * layerToScreenMatrix).xy;
+      gl_FragColor = sampleTexture(sourceLayer.image, at);
+    }
+]]></program>
+</effectDefinition>

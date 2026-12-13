@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-key" title="Colour Key" summary="Turns pixels near the chosen key colour transparent, with soft edges and fringe cleanup." keywords="key,masking,mask,compositing,greenScreen" family="cutout">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color key="keyColour" value="#00FF00" label="Key Colour" />
+        <numeric key="cutoffLevel" value="0.10" minimum="0.0" maximum="1.0" increment="0.0002" label="Cutoff Level" />
+        <numeric key="edgeSoftness" value="0.05" minimum="0.01" maximum="0.75" label="Edge Softness" />
+        <toggle key="fringeRemoval" value="false" label="Fringe Removal" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var picking = frame.selected && frame.editMode == "eyedropper-drag";
+    layer.programVariants = picking ? [1] : [0];
+    return layer;
+}
+]]></behavior>
+    <program programKind="fragment" variant="1"><![CDATA[
+void main() {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+}
+]]></program>
+    <program programKind="fragment" variant="0"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+void main() {
+    vec4 working = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = working.a <= 0.0 ? vec3(0.0) : working.rgb / working.a;
+    vec3 gap = splitColour(keyColour.rgb) - splitColour(straight);
+    float separation = sqrt(0.0625 * gap.x * gap.x + dot(gap.yz, gap.yz));
+    float keep = ramp(cutoffLevel - edgeSoftness * 0.5,
+                      cutoffLevel + edgeSoftness * 0.5, separation);
+    if (reverseOutput) keep = 1.0 - keep;
+    if (fringeRemoval) working -= keyColour * (1.0 - keep);
+    vec2 inset = 0.5 / textureSizeOf(sourceLayer.dimensions);
+    bool onBorder = any(lessThanEqual(layerUv, inset))
+                 || any(greaterThanEqual(layerUv, vec2(1.0) - inset));
+    if (onBorder) keep = 0.0;
+    gl_FragColor = vec4(working.rgb * keep * working.a, keep * working.a);
+}
+]]></program>
+</effectDefinition>

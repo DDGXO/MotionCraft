@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.spectrum-colour-map" title="Spectrum Colour Map" summary="Maps brightness into a repeating three-colour gradient with phase, squeeze, and richness." family="colour-lab" keywords="colour,brightnessMap,fun">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<numeric key="cycleOffset" value="0.0" minimum="-99.0" maximum="99.0" increment="0.005" label="Cycle Offset" />
+<numeric key="repeatCount" value="1.0" minimum="0.1" maximum="10.0" increment="0.01" label="Repeat Count" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" />
+<numeric key="squeezeAmount" value="0.0" minimum="0.0" maximum="1.0" increment="0.01" label="Squeeze Amount" />
+<numeric key="colourRichness" value="0.0" minimum="-1.0" maximum="1.0" label="Colour Richness" increment="0.005" />
+<color key="colourSlot1" value="#FF0000" label="Colour Slot 1" />
+<color key="colourSlot2" value="#00FF00" label="Colour Slot 2" />
+<color key="colourSlot3" value="#0000FF" label="Colour Slot 3" />
+<toggle key="reverseDirection" value="false" label="Reverse Direction" />
+<toggle key="sizeFactorLightness" value="false" label="Size Factor Lightness" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+float bandWeight(float position, float width) {
+    float wrapped = fract(position);
+    return clamp(abs(wrapped - 0.5) * 4.0 - width, 0.0, 1.0);
+}
+void main() {
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    float level = dot(base.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float mapped = (reverseDirection ? 1.0 - level : level) * repeatCount + cycleOffset;
+    float width = mix(0.333, 0.1, squeezeAmount);
+    vec4 result = bandWeight(mapped, width) * colourSlot1
+                + bandWeight(mapped - 1.0 / 3.0, width) * colourSlot2
+                + bandWeight(mapped - 2.0 / 3.0, width) * colourSlot3;
+    vec3 parts = splitColour(result.rgb);
+    parts.yz *= colourRichness + 1.0;
+    result.rgb = joinColour(parts);
+    float brightnessScale = sizeFactorLightness ? level : 1.0;
+    gl_FragColor = mix(base, result * vec4(vec3(brightnessScale), 1.0) * base.a, opacity);
+}
+]]></program>
+</effectDefinition>

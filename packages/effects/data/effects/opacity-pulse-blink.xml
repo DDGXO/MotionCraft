@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.opacity-pulse-blink" title="Opacity Pulse Blink" summary="Opacity rises and falls like a pulse of light at the set repetition rate." family="motion" keywords="opacity,visibility,auto">
+    <settings>
+        <numeric key="repetitionRate" value="2.0" minimum="0.1" maximum="16.0" label="Repetition Rate" valueKind="hertz" />
+        <numeric key="effectPower" value="1" minimum="0" maximum="1" label="Effect Power" valueKind="percentage" />
+        <numeric key="startingCycleOffset" value="0" minimum="0" maximum="2" label="Starting Cycle Offset" />
+        <choice key="waveAmount" value="0" label="Wave Amount">
+            <option label="Sine Curve" value="0" />
+            <option label="Triangle Wave" value="1" />
+        </choice>
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var travel = settings.repetitionRate + settings.startingCycleOffset;
+    var swing = settings.waveAmount == 0
+        ? Math.sin(travel * 3.14159)
+        : motioncraftScript.triangle(travel / 2.0);
+    var halfPower = settings.effectPower * 0.5;
+    layer.alpha *= (1.0 - halfPower) + halfPower * swing;
+    return layer;
+}
+]]></behavior>
+</effectDefinition>

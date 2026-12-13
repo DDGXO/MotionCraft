@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.jitter-shake" title="Jitter Shake" summary="Random position shake along a vibration direction, with rate, slack, and depth jitter." family="motion" keywords="transform,shake,linked,camera">
+    <settings>
+        <numeric key="tiltAngle" value="45" minimum="0.0" maximum="180.0" label="Tilt Angle" valueKind="degrees" />
+        <numeric key="repetitionRate" value="30.0" minimum="1.0" maximum="60.0" label="Repetition Rate" />
+        <numeric key="vectorMagnitude" value="25" minimum="1" maximum="2000" label="Vector Magnitude" />
+        <range key="randomSeed" value="0" minimum="0" maximum="10" label="Random Seed" />
+        <numeric key="slackAmount" minimum="0" maximum="1" increment="0.01" value="0.0" label="Slack Amount" valueKind="percentage" />
+        <numeric key="depthJitter" minimum="0" maximum="2000" increment="1" value="0" label="Depth Jitter" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const tick = Math.floor(frame.duration * frame.time
+    * settings.repetitionRate) / settings.repetitionRate;
+  const heading = settings.tiltAngle * Math.PI / 180;
+  const place = layer.transform.location;
+  const push = (turn, amount) => {
+    place.x += Math.sin(turn) * amount;
+    place.y += Math.cos(turn) * amount;
+  };
+  const probe = (timeScale, timeOffset, seedScale, seedOffset) =>
+    motioncraftScript.simplexNoise(tick * timeScale + timeOffset, 0,
+      settings.randomSeed * seedScale + seedOffset);
+  push(heading, settings.vectorMagnitude
+    * probe(637.729, 0, 394.417, 0));
+  if (settings.slackAmount > 0) {
+    push(heading + Math.PI / 2, settings.vectorMagnitude
+      * settings.slackAmount * probe(951.217, 149.231, 894.417, 2773.908));
+  }
+  if (settings.depthJitter > 0) {
+    place.z += settings.depthJitter
+      * probe(637.729, 241.386, 394.417, 1729.361);
+  }
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

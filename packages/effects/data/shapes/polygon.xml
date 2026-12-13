@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.polygon" title="Polygon" summary="Regular polygon from side count, radius, and tilt, vertices on a circle.">
+  <settings>
+    <range key="sideCount" value="6" minimum="3" maximum="32" label="Side Count" increment="1" valueKind="wholeNumber" marks="3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32" />
+    <numeric key="radialReach" minimum="0" maximum="2000" value="100" increment="1" label="Radial Reach" />
+    <numeric key="tiltAngle" minimum="-3600" maximum="3600" value="0" increment="1" label="Tilt Angle" marks="45,90,135,180,225,270" valueKind="degrees" />
+  </settings>
+  <anchor key="r" setting="radialReach" anchorKind="radial" marker="gripMarker" />
+  <anchor key="a" setting="tiltAngle" anchorKind="angular" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // Vertices from the closed-form polar equation, one independent
+    // trigonometric evaluation per side.
+    const vertexAt = (settings, degrees) => {
+      const angle = degrees * Math.PI / 180;
+      return [settings.radialReach * Math.cos(angle),
+              -settings.radialReach * Math.sin(angle)];
+    };
+    function buildAnchors(settings) {
+      const step = 360 / settings.sideCount;
+      const start = 90 + settings.tiltAngle;
+      return {
+        r: vertexAt(settings, start - step * Math.floor(settings.sideCount / 3)),
+        a: vertexAt(settings, start)
+      };
+    }
+    function buildOutline(settings) {
+      const step = 360 / settings.sideCount;
+      const start = 90 + settings.tiltAngle;
+      const count = Math.trunc(settings.sideCount);
+      const vertices = Array.from({ length: count }, (_, index) =>
+        vertexAt(settings, start + step * index));
+      return [...vertices, { closed: true }];
+    }
+  ]]></behavior>
+</shapeDefinition>

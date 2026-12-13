@@ -1,0 +1,123 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.voronoi-cell-division" title="Voronoi Cell Division" summary="Random coloured cells, boundary lines measured in a second pass when width is set." family="patterns" keywords="procedural,random">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="sizeFactor" value="1.00" minimum="0.01" maximum="100.0" increment="0.01" label="Size Factor" />
+    <numeric key="cycleOffset" value="0.0" minimum="-99.0" maximum="99.0" increment="0.005" label="Cycle Offset" />
+    <numeric key="strokeWidth" value="0.0" minimum="0.0" maximum="1.0" increment="0.005" label="Stroke Width" />
+    <color key="colourSlot1" value="#FFFFFF" label="Colour Slot 1" />
+    <color key="colourSlot2" value="#000000" label="Colour Slot 2" />
+    <color key="lineColour" value="#0000FF" label="Line Colour" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+  </settings>
+  <behavior language="javascript"><![CDATA[
+
+    function evaluateFrame(frame, layer, settings) {
+      var wantsStroke = settings.strokeWidth > 0.001;
+      layer.programVariants = [wantsStroke ? 1 : 0];
+      return layer;
+    }
+
+  ]]></behavior>
+  <program programKind="fragment" precisionLevel="high" variant="0"><![CDATA[
+
+    // Plain voronoi cells, no boundary stroke.
+    float cellValue(vec2 cell) {
+        vec2 scrambled = fract(cell * vec2(0.1713, 0.1319));
+        scrambled += dot(scrambled, scrambled.yx + 27.43);
+        return fract((scrambled.x + scrambled.y) * scrambled.y);
+    }
+
+    vec2 sitePoint(vec2 cell) {
+        vec2 seedOffset = vec2(123.215, 272.055) * randomSeed;
+        vec2 hashed = vec2(cellValue(cell + seedOffset),
+                           cellValue(cell + seedOffset + vec2(31.97, 53.13)));
+        return 0.5 + 0.5 * sin(cycleOffset * 6.28318 + 6.2831 * hashed);
+    }
+
+    void main() {
+        float alpha = sampleTexture(sourceLayer.image, screenUv).a;
+        vec2 point = layerUv;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        point = (point - 0.5) / (sizeFactor * 0.07);
+        vec2 homeCell = floor(point);
+        vec2 insideCell = fract(point);
+        float nearestSquared = 100.0;
+        vec2 ownerCell = vec2(0.0);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                vec2 neighbour = vec2(float(dx), float(dy));
+                vec2 offset = neighbour + sitePoint(homeCell + neighbour) - insideCell;
+                float distanceSquared = dot(offset, offset);
+                if (distanceSquared < nearestSquared) {
+                    nearestSquared = distanceSquared;
+                    ownerCell = homeCell + neighbour;
+                }
+            }
+        }
+        float mixture = cellValue(ownerCell + vec2(721.117, 433.215) * randomSeed);
+        gl_FragColor = mix(colourSlot1, colourSlot2, mixture) * alpha;
+    }
+    ]]></program>
+  <program programKind="fragment" precisionLevel="high" variant="1"><![CDATA[
+
+    // Voronoi cells with a boundary stroke measured in the second pass.
+    float cellValue(vec2 cell) {
+        vec2 scrambled = fract(cell * vec2(0.1713, 0.1319));
+        scrambled += dot(scrambled, scrambled.yx + 27.43);
+        return fract((scrambled.x + scrambled.y) * scrambled.y);
+    }
+
+    vec2 sitePoint(vec2 cell) {
+        vec2 seedOffset = vec2(123.215, 272.055) * randomSeed;
+        vec2 hashed = vec2(cellValue(cell + seedOffset),
+                           cellValue(cell + seedOffset + vec2(31.97, 53.13)));
+        return 0.5 + 0.5 * sin(cycleOffset * 6.28318 + 6.2831 * hashed);
+    }
+
+    void main() {
+        float alpha = sampleTexture(sourceLayer.image, screenUv).a;
+        vec2 point = layerUv;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        point = (point - 0.5) / (sizeFactor * 0.07);
+        vec2 homeCell = floor(point);
+        vec2 insideCell = fract(point);
+        float nearestSquared = 100.0;
+        vec2 ownerCell = vec2(0.0);
+        vec2 ownerShift = vec2(0.0);
+        vec2 ownerOffset = vec2(0.0);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                vec2 neighbour = vec2(float(dx), float(dy));
+                vec2 offset = neighbour + sitePoint(homeCell + neighbour) - insideCell;
+                float distanceSquared = dot(offset, offset);
+                if (distanceSquared < nearestSquared) {
+                    nearestSquared = distanceSquared;
+                    ownerOffset = offset;
+                    ownerCell = homeCell + neighbour;
+                    ownerShift = neighbour;
+                }
+            }
+        }
+        float borderDistance = 100.0;
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                vec2 neighbour = ownerShift + vec2(float(dx), float(dy));
+                vec2 offset = neighbour + sitePoint(homeCell + neighbour) - insideCell;
+                vec2 separation = ownerOffset - offset;
+                if (dot(separation, separation) > 0.00001) {
+                    float candidate = dot(0.5 * (ownerOffset + offset),
+                                          normalize(offset - ownerOffset));
+                    borderDistance = min(borderDistance, candidate);
+                }
+            }
+        }
+        float mixture = cellValue(ownerCell + vec2(721.117, 433.215) * randomSeed);
+        vec4 fill = mix(colourSlot1, colourSlot2, mixture);
+        vec4 line = strokeWidth < 0.00001 ? vec4(0.0)
+            : lineColour * (1.0 - smoothstep(strokeWidth - 0.02,
+                                             strokeWidth + 0.001, borderDistance));
+        gl_FragColor = (line + (1.0 - line.a) * fill) * alpha;
+    }
+    ]]></program>
+</effectDefinition>

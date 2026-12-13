@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.spot-colour-highlight" title="Spot Colour Highlight" summary="One chosen colour stays vivid while the rest lose saturation, edge tightening included." family="colour-lab" keywords="colour">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<color key="chosenColour" value="#FF0000" label="Chosen Colour" />
+<numeric key="cutoffLevel" value=".35" minimum="0.0" maximum="2.0" increment="0.01" label="Cutoff Level" valueKind="percentage" />
+<numeric key="edgeSoftness" value=".25" minimum="0.0" maximum="2.0" increment="0.01" label="Edge Softness" valueKind="percentage" />
+<numeric key="colourRichness" value="0.0" minimum="0.0" maximum="1.0" label="Colour Richness" increment="0.01" valueKind="percentage" />
+<numeric key="edgeTightening" value="5.0" minimum="0.5" maximum="20.0" label="Edge Tightening" increment="0.01" />
+</settings>
+<behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var picking = frame.selected && frame.editMode == "eyedropper-drag";
+    layer.programVariants = picking ? [1] : [0];
+    return layer;
+}
+]]></behavior>
+<program programKind="fragment" variant="1"><![CDATA[
+void main() {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+}
+]]></program>
+<program programKind="fragment" variant="0"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+void main() {
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    vec3 spotParts = splitColour(chosenColour.rgb);
+    vec3 pixelParts = splitColour(base.rgb);
+    float scale = edgeTightening;
+    vec3 gap = vec3(pixelParts.x - spotParts.x, (pixelParts.yz - spotParts.yz) * scale);
+    float low = max(cutoffLevel - edgeSoftness, 0.0);
+    float high = min(cutoffLevel + edgeSoftness, 1.0);
+    float keep = 1.0 - ramp(min(low, high - 0.01), high, length(gap));
+    vec3 muted = vec3(pixelParts.x, pixelParts.yz * (colourRichness * 0.5));
+    gl_FragColor = mix(vec4(joinColour(muted), base.a), base, keep);
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.mirror-kaleidoscope" title="Mirror Kaleidoscope" summary="Folds the picture into a circular reflected pattern around a centre point." family="warp" keywords="distort,fun">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <range key="reflectionCount" value="6" minimum="1" maximum="24" label="Reflection Count" increment="1" valueKind="wholeNumber" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <toggle key="reflection" label="Reflection" value="true" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+        void main() {
+            float sector = 6.2831853072 / reflectionCount;
+            vec2 centre = vec2(0.5) + middlePoint * vec2(0.001, -0.001);
+            float aspect = layerSizePixels.x / layerSizePixels.y;
+            vec2 spoke = (layerUv - centre) * vec2(aspect, 1.0);
+            float radius = sqrt(dot(spoke, spoke));
+            float heading = mod(atan(spoke.y, spoke.x), sector);
+            if (reflection) heading = abs(heading - sector * 0.5);
+            heading += radians(tiltAngle);
+            vec2 folded = centre + vec2(cos(heading) / aspect,
+                -sin(heading)) * radius;
+            vec2 at = (vec4(folded, 0.0, 1.0) * layerToScreenMatrix).xy;
+            gl_FragColor = sampleTexture(sourceLayer.image, at);
+        }
+]]></program>
+</effectDefinition>

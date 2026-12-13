@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.segment-stretch" title="Segment Stretch" summary="Pulls a middle slice lengthwise along an angle, pull edges softened." family="warp" keywords="distort,fun">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="elongation" value="10.0" minimum="0" maximum="900" label="Elongation" increment="1" />
+    <numeric key="shiftAmount" value="0.0" minimum="-2000" maximum="2000" label="Shift Amount" increment="1" />
+    <numeric key="softening" value="0.0" minimum="0" maximum="1" label="Softening" increment="0.01" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    float softMinimum(float first, float second, float softness) {
+      float gap = abs(first - second);
+      float blend = clamp((softness - gap) / softness, 0.0, 1.0);
+      return min(first, second) - blend * blend * blend
+        * softness / 6.0;
+    }
+    void main() {
+      float turn = tiltAngle * 0.0174533;
+      vec2 axis = vec2(cos(turn), -sin(turn));
+      float along = dot(screenUv - layerCenterUv, axis)
+        + shiftAmount * 0.001;
+      float pullLength = elongation / 500.0;
+      float pull = softMinimum(pullLength, abs(along),
+        max(0.00001, softening * pullLength));
+      vec2 at = screenUv - axis * pull * sign(along);
+      vec4 colour = sampleTexture(sourceLayer.image, at);
+      if (guidesVisible) {
+        float innerBand = 1.0 - step(pullLength, abs(along));
+        colour = mix(colour, vec4(1.0, 1.0, 0.0, 1.0),
+          min(0.3, innerBand));
+        float centreLine = 1.0
+          - step(2.0 / length(screenSizePixels), abs(along));
+        colour = mix(colour, vec4(1.0, 0.0, 0.0, 1.0), centreLine);
+      }
+      gl_FragColor = colour;
+    }
+]]></program>
+</effectDefinition>

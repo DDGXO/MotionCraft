@@ -1,0 +1,91 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.textured-glass" title="Textured Glass" summary="Glass that refracts the background behind it and reflects a light sheen." family="warp" keywords="distort">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="compositionLayer" sourceKind="composition" />
+<media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+<numeric key="radialReach" value="50.0" minimum="0.0" maximum="200.0" label="Radial Reach" increment="0.1" />
+<numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+<numeric key="heightAngle" value="2.5" minimum="0.0" maximum="5.0" label="Height Angle" increment="0.01" />
+<numeric key="forceLevel" value="1.0" minimum="0.0" maximum="2.0" label="Force Level" increment="0.01" />
+<color key="chosenColour" value="#FFFFFF" label="Chosen Colour" />
+<color key="glossLevel" value="#FFFFFF" label="Gloss Level" />
+<numeric key="refractionAmount" value="0.25" minimum="0.0" maximum="2.0" label="Refraction Amount" increment="0.01" />
+<numeric key="glossLevel2" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+<numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="50.0" label="Highlight Strength" increment="0.5" />
+<numeric key="filledOutput" value="0.0" minimum="0.0" maximum="1.0" label="Filled Output" valueKind="percentage" increment="0.01" />
+</settings>
+<renderPasses><renderPass writesTo="horizontalDistanceBuffer" /><renderPass /></renderPasses>
+<program programKind="fragment"><![CDATA[
+// Distances travel between passes as a fraction of the search
+  // cap, split across two 8-bit channels: whole 1/255 steps in the
+  // first channel, the leftover fraction of a step in the second.
+  // Alpha below one 8-bit step counts as empty.
+  const float EMPTY_ALPHA = 1.0 / 255.0;
+  vec2 packDistance(float dist, float cap) {
+      float steps = clamp(dist / cap, 0.0, 1.0) * 65025.0;
+      float whole = floor(steps / 255.0);
+      return vec2(whole, steps - whole * 255.0) / 255.0;
+  }
+  float unpackDistance(vec2 packed, float cap) {
+      return dot(packed, vec2(255.0, 1.0)) / 255.0 * cap;
+  }
+vec4 layerOver(vec4 below, vec4 above) {
+  return above + below * (1.0 - above.a);
+}
+void main() {
+  vec2 imageSize = textureSizeOf(sourceLayer.dimensions);
+  // Reach is measured against a frame whose average side is
+  // 1024 pixels, so the same setting looks alike at any size.
+  float scaledRadius = radialReach * (imageSize.x + imageSize.y) / 2048.0;
+  int reach = max(1, int(scaledRadius));
+  vec2 texel = vec2(1.0) / imageSize;
+  float cap = max(scaledRadius * 2.0, 2.0);
+  if (passNumber == 0) {
+    vec2 nearest = vec2(cap);
+    for (int step = -reach; step < reach; step++) {
+      float alpha = sampleTexture(sourceLayer.image,
+        screenUv + vec2(float(step) * texel.x, 0.0)).a;
+      float gap = alpha < EMPTY_ALPHA ? abs(float(step))
+        : scaledRadius * 2.0;
+      if (step < 0) nearest.x = min(nearest.x, gap);
+      else nearest.y = min(nearest.y, gap);
+    }
+    gl_FragColor = vec4(packDistance(nearest.x, cap),
+      packDistance(nearest.y, cap));
+    return;
+  }
+  vec4 quadrant = vec4(cap * 2.0);
+  for (int step = -reach; step < reach; step++) {
+    vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+      screenUv + vec2(0.0, float(step) * texel.y));
+    vec2 horizontal = vec2(unpackDistance(stored.rg, cap),
+      unpackDistance(stored.ba, cap));
+    vec2 gaps = sqrt(horizontal * horizontal
+      + vec2(float(step) * float(step)));
+    if (step < 0) quadrant.xy = min(quadrant.xy, gaps);
+    else quadrant.zw = min(quadrant.zw, gaps);
+  }
+  vec4 soft = smoothstep(vec4(0.0), vec4(1.0),
+    quadrant / max(scaledRadius, 1e-5));
+  vec3 normal = (vec3(-1.0, -1.0, -1.0) * soft.x
+    + vec3(1.0, -1.0, -1.0) * soft.y
+    + vec3(-1.0, 1.0, -1.0) * soft.z
+    + vec3(1.0, 1.0, -1.0) * soft.w) * 0.25;
+  vec4 plain = sampleTexture(sourceLayer.image, screenUv);
+  vec4 bent = sampleTexture(compositionLayer.image,
+    screenUv + normal.xy * refractionAmount) * plain.a;
+  float turn = tiltAngle * 0.0174533;
+  vec3 lamp = vec3(cos(turn), -sin(turn), -heightAngle);
+  float facing = dot(normalize(normal), normalize(lamp));
+  vec4 diffuse = chosenColour * facing * forceLevel
+    * (1.0 - glossLevel2) * plain.a;
+  vec4 specular = glossLevel
+    * pow(max(facing, 0.0), highlightStrength)
+    * forceLevel * glossLevel2 * plain.a;
+  vec4 result = layerOver(bent, plain * filledOutput);
+  result = layerOver(result, diffuse);
+  gl_FragColor = layerOver(result, specular);
+}
+]]></program>
+</effectDefinition>

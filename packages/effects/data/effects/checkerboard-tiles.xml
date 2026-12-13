@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.checkerboard-tiles" title="Checkerboard Tiles" summary="Alternating squares in layer or screen space, stretched per axis, tinting the layer or cutting squares away." keywords="pattern,procedural,block" family="patterns">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="quantity" value="10.0" minimum="0.5" maximum="200.0" label="Quantity" increment="0.1" />
+        <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <toggle key="cutOut" value="false" label="Cut Out" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Checkerboard in layer or screen space, with per-axis elongation.
+    void main() {
+        vec4 source = sampleTexture(sourceLayer.image, screenUv);
+        vec2 frame = screenCoordinates ? screenSizePixels : layerSizePixels;
+        vec2 plane = screenCoordinates ? screenUv : layerUv;
+        plane = vec2(plane.x, 1.0 - plane.y) - 0.5;
+        plane.x *= frame.x / frame.y;
+        plane -= shiftAmount / 1200.0;
+        float angle = tiltAngle * 0.0174533;
+        mat2 turn = mat2(sin(angle), -cos(angle), cos(angle), sin(angle));
+        vec2 rotated = plane * turn;
+        vec2 cell = floor(vec2(rotated.x / elongation.y,
+                               rotated.y / elongation.x) * quantity);
+        float filled = 1.0 - step(0.5, mod(cell.x + cell.y, 2.0));
+        if (cutOut) {
+            gl_FragColor = source * (1.0 - filled);
+        } else {
+            vec4 tint = chosenColour * filled;
+            gl_FragColor = mix(source, tint, tint.a * source.a);
+        }
+    }
+    ]]></program>
+</effectDefinition>

@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.axis-stretch-pull" title="Axis Stretch Pull" summary="Pulls pixels along a single tilted axis so the layer lengthens that way while the cross direction stays put." family="motion" keywords="transform">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="sizeFactor" value="1" minimum="0.01" maximum="50.0" increment="0.01" label="Size Factor" />
+    <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <toggle key="limitToLayer" label="Limit to Layer" value="false" />
+  </settings>
+  <program programKind="fragment"><![CDATA[
+    mat2 spinMatrix(float turn) {
+      float c = cos(turn);
+      float s = sin(turn);
+      return mat2(c, -s, s, c);
+    }
+    void main() {
+      float turn = radians(tiltAngle);
+      vec2 centred = layerUv - vec2(0.5);
+      vec2 turned = centred * spinMatrix(turn);
+      turned = vec2(turned.x / sizeFactor, turned.y);
+      vec2 source = turned * spinMatrix(-turn) + vec2(0.5);
+      vec2 at = (vec4(source, 0.0, 1.0) * layerToScreenMatrix).xy;
+      vec4 pulled = sampleTexture(sourceLayer.image, at);
+      float gate = limitToLayer
+        ? sampleTexture(sourceLayer.image, screenUv).a : 1.0;
+      gl_FragColor = pulled * gate;
+    }
+]]></program>
+</effectDefinition>

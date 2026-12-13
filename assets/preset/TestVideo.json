@@ -1,0 +1,257 @@
+{
+  "format": "motioncraft-project",
+  "version": 1,
+  "title": "Sample Project",
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "exportWidth": 720,
+    "exportHeight": 1280,
+    "background": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "timeline": {
+    "durationMs": 16000,
+    "framesPerSecond": 30,
+    "bookmarks": []
+  },
+  "media": [
+    {
+      "uri": "motioncraft-media:sample-abstract-01.png",
+      "mimeType": "image/png",
+      "fileName": "sample-abstract-01.png",
+      "title": "sample-abstract-01.png",
+      "durationMs": 16000000,
+      "width": 720,
+      "height": 960,
+      "orientation": 0
+    },
+    {
+      "uri": "motioncraft-media:sample-abstract-02.png",
+      "mimeType": "image/png",
+      "fileName": "sample-abstract-02.png",
+      "title": "sample-abstract-02.png",
+      "durationMs": 16000000,
+      "width": 720,
+      "height": 960,
+      "orientation": 0
+    }
+  ],
+  "audio": [],
+  "layers": [
+    {
+      "id": "sample-layer-1",
+      "kind": "shape",
+      "name": "Sample artwork 1",
+      "startMs": 0,
+      "endMs": 16000,
+      "trimStartMs": 0,
+      "trimEndMs": 16000,
+      "parentId": "",
+      "hidden": false,
+      "blendMode": "normal",
+      "speed": 1,
+      "source": "",
+      "fill": {
+        "mode": "media",
+        "image": "motioncraft-media:sample-abstract-01.png",
+        "video": "",
+        "mediaScale": "fill",
+        "color": [
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "shape": {
+        "type": "motioncraft.shape.rectangle",
+        "cornerRadius": 0,
+        "size": {
+          "value": [
+            720,
+            640
+          ]
+        },
+        "properties": {
+          "dimensions": {
+            "type": "vec2",
+            "channel": {
+              "value": [
+                720,
+                640
+              ]
+            }
+          }
+        }
+      },
+      "text": {
+        "content": "",
+        "font": "",
+        "size": 18,
+        "align": "center",
+        "wrapWidth": 0,
+        "letterSpacing": 0,
+        "lineSpacing": 1
+      },
+      "transform": {
+        "position": {
+          "value": [
+            360,
+            320,
+            0
+          ]
+        },
+        "scale": {
+          "value": [
+            1,
+            1
+          ]
+        },
+        "rotation": {
+          "value": [
+            0
+          ]
+        },
+        "opacity": {
+          "value": [
+            1
+          ]
+        },
+        "pivot": {
+          "value": [
+            0,
+            0
+          ]
+        },
+        "skew": {
+          "value": [
+            0,
+            0
+          ]
+        }
+      },
+      "gain": {
+        "value": [
+          1
+        ]
+      },
+      "camera": {
+        "type": "perspective",
+        "fieldOfView": 0
+      },
+      "strokes": [],
+      "effects": [],
+      "children": []
+    },
+    {
+      "id": "sample-layer-2",
+      "kind": "shape",
+      "name": "Sample artwork 2",
+      "startMs": 0,
+      "endMs": 16000,
+      "trimStartMs": 0,
+      "trimEndMs": 16000,
+      "parentId": "",
+      "hidden": false,
+      "blendMode": "normal",
+      "speed": 1,
+      "source": "",
+      "fill": {
+        "mode": "media",
+        "image": "motioncraft-media:sample-abstract-02.png",
+        "video": "",
+        "mediaScale": "fill",
+        "color": [
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "shape": {
+        "type": "motioncraft.shape.rectangle",
+        "cornerRadius": 0,
+        "size": {
+          "value": [
+            720,
+            640
+          ]
+        },
+        "properties": {
+          "dimensions": {
+            "type": "vec2",
+            "channel": {
+              "value": [
+                720,
+                640
+              ]
+            }
+          }
+        }
+      },
+      "text": {
+        "content": "",
+        "font": "",
+        "size": 18,
+        "align": "center",
+        "wrapWidth": 0,
+        "letterSpacing": 0,
+        "lineSpacing": 1
+      },
+      "transform": {
+        "position": {
+          "value": [
+            360,
+            960,
+            0
+          ]
+        },
+        "scale": {
+          "value": [
+            1,
+            1
+          ]
+        },
+        "rotation": {
+          "value": [
+            0
+          ]
+        },
+        "opacity": {
+          "value": [
+            1
+          ]
+        },
+        "pivot": {
+          "value": [
+            0,
+            0
+          ]
+        },
+        "skew": {
+          "value": [
+            0,
+            0
+          ]
+        }
+      },
+      "gain": {
+        "value": [
+          1
+        ]
+      },
+      "camera": {
+        "type": "perspective",
+        "fieldOfView": 0
+      },
+      "strokes": [],
+      "effects": [],
+      "children": []
+    }
+  ]
+}

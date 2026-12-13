@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.pie-slice" title="Pie Slice" summary="Wedge sector between two angles, rim points closing back through the centre.">
+  <settings>
+    <numeric key="startingPoint" minimum="-3600" maximum="3600" value="45" increment="1" label="Starting Point" marks="0,45,90,135,180,225,270,315,360" valueKind="degrees" />
+    <numeric key="endingPoint" minimum="-3600" maximum="3600" value="90" increment="1" label="Ending Point" marks="0,45,90,135,180,225,270,315,360" valueKind="degrees" />
+    <numeric key="radialReach" minimum="0" maximum="2000" value="100" increment="1" label="Radial Reach" />
+  </settings>
+  <anchor key="r" setting="radialReach" anchorKind="radial" presentation="roundMarker" marker="gripMarker" />
+  <anchor key="s" setting="startingPoint" anchorKind="angular" presentation="squareMarker" marker="gripMarker" />
+  <anchor key="e" setting="endingPoint" anchorKind="angular" presentation="squareMarker" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // Sector boundary generated node by node in polar coordinates:
+    // rim points first, then the centre closes the wedge. Angles
+    // carry a thousand-turn offset so wrap arithmetic lands the same.
+    const TURN = Math.PI * 2;
+    const toRadians = (degrees) => degrees * Math.PI / 180;
+    function* rimNodes(settings) {
+      const ends = [-settings.startingPoint, -settings.endingPoint]
+        .map((degrees) => toRadians(degrees) + 1000 * TURN);
+      const low = Math.min(...ends), high = Math.max(...ends);
+      const longWay = Math.floor((high - low) / TURN) % 2 === 1;
+      const wrap = (angle) => angle - TURN * Math.trunc(angle / TURN);
+      const begin = wrap(low) + (longWay ? 0 : TURN);
+      const finish = wrap(high) + (longWay ? TURN : 0);
+      const raw = (finish - begin) % TURN;
+      const travel = Math.min(TURN, Math.abs(raw)) * Math.sign(raw || 1);
+      const count = Math.max(1, Math.ceil(Math.abs(travel) / (Math.PI / 2)));
+      const increment = travel / count;
+      const bulge = 4 / 3 * Math.tan(increment / 4);
+      for (let index = 0; index <= count; index++) {
+        const angle = begin + increment * index;
+        const x = settings.radialReach * Math.cos(angle);
+        const y = settings.radialReach * Math.sin(angle);
+        const node = { p: [x, y] };
+        if (index > 0) node.in = [x + y * bulge, y - x * bulge];
+        if (index < count) node.out = [x - y * bulge, y + x * bulge];
+        yield node;
+      }
+    }
+    function buildAnchors(settings) {
+      const rim = (degrees) => [
+        settings.radialReach * Math.cos(toRadians(degrees)),
+        -settings.radialReach * Math.sin(toRadians(degrees))
+      ];
+      return {
+        r: rim((settings.startingPoint + settings.endingPoint) / 2 + 180),
+        s: rim(settings.startingPoint),
+        e: rim(settings.endingPoint)
+      };
+    }
+    function buildOutline(settings) {
+      return [...rimNodes(settings), [0, 0], { closed: true }];
+    }
+  ]]></behavior>
+</shapeDefinition>

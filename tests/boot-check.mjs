@@ -1,0 +1,12 @@
+const base = process.env.MC_BASE || "http://127.0.0.1:3000";
+const pageResponse = await fetch(base + "/");
+if (!pageResponse.ok) throw new Error("home page status " + pageResponse.status);
+const page = await pageResponse.text();
+if (!page.includes("MotionCraft")) throw new Error("title not found");
+const indexResponse = await fetch(base + "/effect-index.json");
+if (!indexResponse.ok) throw new Error("effect index status " + indexResponse.status);
+const idx = await indexResponse.json();
+const count = Array.isArray(idx) ? idx.length : Object.keys(idx).length;
+if (!count) throw new Error("effect index is empty");
+console.log("indexed effects:", count);
+console.log("boot-check PASSED");

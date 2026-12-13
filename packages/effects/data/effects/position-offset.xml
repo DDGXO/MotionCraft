@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.position-offset" title="Position Offset" summary="Shifts the image inside its frame; what leaves one side wraps in through the opposite." family="motion" keywords="transform">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="edgeSoftness" value="0.0" minimum="0.0" maximum="1.0" label="Edge Softness" increment="0.001" />
+        <toggle key="limitToLayer" label="Limit to Layer" value="false" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+    void main() {
+      vec2 folded = fract(layerUv + shiftAmount * vec2(-0.001, 0.001));
+      vec2 phase = fract(shiftAmount * 0.001);
+      vec2 softWidth = (vec2(0.5) - abs(phase - vec2(0.5)))
+        * 2.0 * edgeSoftness;
+      vec2 edgeGap = min(folded, vec2(1.0) - folded);
+      vec2 soft = edgeSoftness < 0.0001 ? vec2(1.0)
+        : smoothstep(vec2(0.0), softWidth, edgeGap);
+      vec4 plain = sampleTexture(sourceLayer.image, screenUv);
+      bool inside = all(greaterThanEqual(layerUv, vec2(0.0)))
+        && all(lessThan(layerUv, vec2(1.0)));
+      float gate = limitToLayer ? plain.a : (inside ? 1.0 : 0.0);
+      vec4 base = plain * (1.0 - soft.x * soft.y);
+      vec2 at = (vec4(folded, 0.0, 1.0) * layerToScreenMatrix).xy;
+      vec4 shifted = sampleTexture(sourceLayer.image, at);
+      gl_FragColor = base + shifted * gate * (1.0 - base.a);
+    }
+]]></program>
+</effectDefinition>

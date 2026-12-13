@@ -1,0 +1,220 @@
+.mc-audio-add-panel {
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+.mc-audio-list-scroller {
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    scrollbar-width: none;
+}
+.mc-audio-list-scroller::-webkit-scrollbar { display: none; }
+.mc-audio-card {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 82px;
+    height: 82px;
+    padding: 6px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--mc-control-background);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.mc-audio-card:active { transform: scale(0.97); }
+.mc-audio-card.is-playing {
+    border-color: var(--mc-accent-gray);
+    box-shadow: 0 0 10px rgba(169, 169, 169, 0.45);
+}
+.mc-audio-card-thumb {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+}
+.mc-audio-card-thumb.upload {
+    background: rgba(169, 169, 169, 0.08);
+    border: 1px dashed rgba(169, 169, 169, 0.4);
+}
+.mc-audio-card-thumb.upload img {
+    width: 22px;
+    height: 22px;
+    filter: brightness(0) invert(1);
+}
+.mc-audio-card-art { font-size: 18px; }
+.mc-audio-card-name {
+    overflow: hidden;
+    margin-top: 3px;
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.mc-audio-card-dur {
+    color: #939393;
+    font-family: monospace;
+    font-size: 8.5px;
+}
+.mc-audio-card-actions {
+    width: 100%;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.mc-audio-preview-btn {
+    z-index: 2;
+    position: absolute;
+    top: 14px;
+    left: 6px;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.mc-audio-preview-btn img {
+    width: 14px;
+    height: 14px;
+    filter: brightness(0) invert(1);
+}
+.mc-audio-card.is-playing .mc-audio-preview-btn {
+    background: var(--mc-accent-gray);
+    border-color: var(--mc-accent-gray);
+}
+.mc-audio-card.is-playing .mc-audio-preview-btn img { filter: brightness(0); }
+.mc-audio-card-add-btn {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.mc-audio-card-add-btn:hover { background: var(--mc-accent-gray); }
+.mc-audio-card-add-btn:hover img { filter: brightness(0); }
+.mc-audio-card-add-btn img {
+    width: 13px;
+    height: 13px;
+    filter: brightness(0) invert(1);
+}
+.mc-media-picker-container {
+    overflow-y: auto;
+    width: 100%;
+    height: 100%;
+    padding: 10px 8px;
+    box-sizing: border-box;
+}
+.mc-media-grid {
+    width: 100%;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.mc-media-card {
+    position: relative;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+.mc-media-card:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(169, 169, 169, 0.4);
+}
+.mc-media-card:active { transform: scale(0.97); }
+.mc-media-upload-card {
+    background: rgba(169, 169, 169, 0.04);
+    border: 1.5px dashed rgba(169, 169, 169, 0.5);
+}
+.mc-media-upload-card:hover {
+    background: rgba(169, 169, 169, 0.08);
+    border-color: #a9a9a9;
+}
+.mc-media-card-thumb {
+    overflow: hidden;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 6px;
+}
+.mc-media-upload-thumb { background: rgba(169, 169, 169, 0.12); }
+.mc-media-card-name {
+    overflow: hidden;
+    max-width: 90px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.mc-media-card-sub {
+    margin-top: 2px;
+    color: #939393;
+    font-size: 9px;
+}
+.mc-media-card-add-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #a9a9a9;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+.mc-media-card-add-btn img {
+    width: 12px;
+    height: 12px;
+    filter: brightness(0);
+}

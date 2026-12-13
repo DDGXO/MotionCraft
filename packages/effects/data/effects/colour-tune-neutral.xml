@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-tune-neutral" title="Colour Tune Neutral" summary="Four colour wheels, lift, gamma, gain, and offset, weighting shadows, midtones, highlights, and the whole frame." family="colour-lab" keywords="colour,colourGrade">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color-wheel key="lift" value="0,0,0" label="Lift Amount" />
+        <color-wheel key="gamma" value="0,0,0" label="Gamma Correction" />
+        <color-wheel key="gain" value="0,0,0" label="Signal Gain" />
+        <color-wheel key="offset" value="0,0,0" label="Shift Amount" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec3 hueColour(float degrees, float saturation, float value) {
+    float sector = degrees / 60.0;
+    vec3 k = mod(vec3(5.0, 3.0, 1.0) + sector, 6.0);
+    vec3 fall = clamp(min(k, 4.0 - k), 0.0, 1.0);
+    return value - value * saturation * fall;
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+vec2 discChroma(vec3 disc) {
+    return splitColour(hueColour(disc.x, 1.0, 0.5 * disc.y)).yz;
+}
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 parts = splitColour(pixel.rgb);
+    float level = parts.x;
+    vec4 weights = vec4((1.0 - level) * (1.0 - level),
+                        1.0 - pow(abs(level * 2.0 - 1.0), 2.0),
+                        level * level, 1.0);
+    parts.yz += (discChroma(lift) * weights.x + discChroma(gamma) * weights.y
+               + discChroma(gain) * weights.z + discChroma(offset) * weights.w) * pixel.a;
+    parts.x += dot(vec4(lift.z, gamma.z, gain.z, offset.z), weights) * pixel.a;
+    gl_FragColor = vec4(joinColour(parts), pixel.a);
+}
+]]></program>
+</effectDefinition>

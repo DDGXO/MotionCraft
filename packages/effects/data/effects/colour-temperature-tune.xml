@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-temperature-tune" title="Colour Temperature Tune" summary="Warms or cools the picture toward the chosen kelvin temperature, blended by strength." keywords="colour,colourGrade" family="colour-lab">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="colourTemperature" value="6.5" minimum="1.0" maximum="40.0" increment="0.01" valueKind="kelvin" label="Colour Temperature" />
+        <numeric key="effectPower" value="1.0" minimum="0.0" maximum="1.0" increment="0.001" valueKind="percentage" label="Effect Power" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec3 blackbodyTint(float kelvin) {
+    float t = clamp(kelvin, 1000.0, 40000.0) / 100.0;
+    float red = t <= 66.0 ? 1.0 : clamp(1.292936 * pow(t - 60.0, -0.1332047), 0.0, 1.0);
+    float green = t <= 66.0
+        ? clamp((0.3900816 * log(t) - 0.6318414), 0.0, 1.0)
+        : clamp(1.1298909 * pow(t - 60.0, -0.0755148), 0.0, 1.0);
+    float blue = t >= 66.0 ? 1.0
+        : (t <= 19.0 ? 0.0 : clamp(0.5432068 * log(t - 10.0) - 1.1962541, 0.0, 1.0));
+    return vec3(red, green, blue) * vec3(1.0, 0.978, 1.009);
+}
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 warmed = pixel.rgb * blackbodyTint(colourTemperature * 1000.0);
+    gl_FragColor = vec4(mix(pixel.rgb, warmed, effectPower), pixel.a);
+}
+]]></program>
+</effectDefinition>

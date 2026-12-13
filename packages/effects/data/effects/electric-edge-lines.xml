@@ -1,0 +1,164 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.electric-edge-lines" title="Electric Edge Lines" summary="Wraps the shape in vibrating glowing electric lines, with halo, mask, and optional contours." family="outlines" keywords="drawing,edge,neon">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="blurBuffer" sourceKind="passBuffer" />
+<media key="blurScratchBuffer" sourceKind="passBuffer" />
+<media key="blurFinalBuffer" sourceKind="passBuffer" />
+<media key="compositionLayer" sourceKind="composition" />
+<constant key="effectPower" value="0.42" />
+<numeric key="distanceAmount" value="0.3" minimum="0.0" maximum="1.0" increment="0.001" label="Distance Amount" />
+<numeric key="strokeThickness" value="0.8" minimum="0.0" maximum="1.0" increment="0.001" label="Stroke Thickness" />
+<numeric key="fineDetail" value="2." minimum="0.0" maximum="20.0" increment="0.01" label="Fine Detail" />
+<numeric key="warpAmount" value="0.5" minimum="-1.0" maximum="1.0" increment="0.01" label="Warp Amount" />
+<color key="chosenColour" value="#FF77FF" label="Chosen Colour" />
+<color key="haloGlowColour" value="#DDBBAA" label="Halo Glow Colour" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<numeric key="haloGlow" value=".5" minimum="0.0" maximum="1.0" increment="0.01" label="Halo Glow" valueKind="percentage" />
+<numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+<numeric key="patternEvolution" value="0" minimum="-999" maximum="999" increment="0.01" label="Pattern Evolution" />
+<numeric key="filledOutput" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Filled Output" valueKind="percentage" />
+<numeric key="effectPower2" value="0.0" minimum="0.0" maximum="1.0" increment="0.01" label="Effect Power" />
+<numeric key="patternEvolution2" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+<numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+<numeric key="randomSeed2" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+<color key="chosenColour2" value="#EEDD55" label="Chosen Colour" />
+<toggle key="drawContourLines" label="Draw Contour Lines" value="false" />
+<numeric key="quantity" value="20.0" minimum="0.0" maximum="200.0" increment="0.1" label="Quantity" />
+<numeric key="cycleOffset" value="0.0" minimum="-999.0" maximum="999.0" increment="0.001" label="Cycle Offset" />
+<numeric key="tiltAngle" value="0.0" minimum="-3600.0" maximum="3600.0" increment="0.1" label="Tilt Angle" valueKind="degrees" />
+</settings>
+<renderPasses>
+<renderPass writesTo="blurBuffer" />
+<renderPass writesTo="blurScratchBuffer" />
+<renderPass writesTo="blurFinalBuffer" />
+<renderPass />
+</renderPasses>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 gaussianLine(sampler2D tex, vec2 uv, vec2 axis, float strengthValue) {
+    float radius = strengthValue * 0.0475 * length(previewSizePixels);
+    if (radius < 0.5) return sampleTexture(tex, uv);
+    float sigma = max(radius / 2.146, 0.001);
+    vec2 texelStep = axis / screenSizePixels;
+    vec4 weighted = vec4(0.0);
+    float weightTotal = 0.0;
+    for (int tap = -24; tap <= 24; tap++) {
+        float offset = radius * float(tap) / 24.0;
+        float weight = exp(-0.5 * (offset / sigma) * (offset / sigma));
+        weighted += sampleTexture(tex, uv + texelStep * offset) * weight;
+        weightTotal += weight;
+    }
+    return weighted / weightTotal;
+}
+
+bool runBlurPasses() {
+    if (passNumber == 0) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+        return true;
+    }
+    if (passNumber == 1) {
+        gl_FragColor = gaussianLine(blurBuffer.image, screenUv, vec2(1.0, 0.0), effectPower);
+        return true;
+    }
+    if (passNumber == 2) {
+        gl_FragColor = gaussianLine(blurScratchBuffer.image, screenUv, vec2(0.0, 1.0), effectPower);
+        return true;
+    }
+    return false;
+}
+
+float sparkHash(vec2 cell) {
+    return fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453123);
+}
+float sparkNoise(vec2 point) {
+    vec2 cell = floor(point);
+    vec2 fracPart = point - cell;
+    vec2 blend = fracPart * fracPart * (3.0 - 2.0 * fracPart);
+    return mix(
+        mix(sparkHash(cell), sparkHash(cell + vec2(1.0, 0.0)), blend.x),
+        mix(sparkHash(cell + vec2(0.0, 1.0)),
+            sparkHash(cell + vec2(1.0, 1.0)), blend.x),
+        blend.y);
+}
+vec2 sparkField(vec2 point) {
+    return vec2(sparkNoise(point),
+                sparkNoise(point + vec2(173.9, 419.2)));
+}
+float maskTurbulence(vec2 point, float evolution) {
+    float total = 0.0;
+    float amplitude = 0.5;
+    vec2 cursor = point + vec2(evolution * 0.37, evolution * 0.61);
+    for (int octave = 0; octave < 3; octave++) {
+        total += amplitude * abs(sparkNoise(cursor) * 2.0 - 1.0);
+        cursor = cursor * 2.03 + vec2(13.7, 7.9);
+        amplitude *= 0.5;
+    }
+    return total;
+}
+mat2 spinMatrix(float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return mat2(c, s, -s, c);
+}
+void main() {
+    if (runBlurPasses()) return;
+    vec2 plane = layerUv - vec2(0.5);
+    plane.x *= layerSizePixels.x / layerSizePixels.y;
+    vec2 drift = vec2(3.0) * patternEvolution
+        + vec2(47.31, 101.77) * randomSeed;
+    vec2 wobble = abs(
+        abs(sparkField(drift + plane * spinMatrix(0.1) * 2.0 * fineDetail)
+            - sparkField(drift + plane * spinMatrix(0.3) * 4.0 * fineDetail))
+        - abs(sparkField(drift + plane * spinMatrix(1.42) * 8.0 * fineDetail)
+            - sparkField(drift + plane * spinMatrix(2.534) * 16.0
+                * fineDetail)));
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    vec2 px = vec2(1.0) / screenSizePixels;
+    float midA = sampleTexture(blurFinalBuffer.image, screenUv).a;
+    float upA = sampleTexture(blurFinalBuffer.image,
+                              screenUv + px * vec2(0.0, -4.0)).a;
+    float leftA = sampleTexture(blurFinalBuffer.image,
+                                screenUv + px * vec2(-4.0, 0.0)).a;
+    vec2 outward = normalize(vec2(midA - leftA, midA - upA) + vec2(1e-6));
+    vec4 blurred = sampleTexture(blurFinalBuffer.image,
+        screenUv + outward * length(wobble) * (warpAmount * 0.055));
+    float turb = maskTurbulence((plane - vec2(0.5)) / sizeFactor + vec2(0.5),
+                                patternEvolution2 + 73.19 * randomSeed2);
+    float band = 0.02;
+    float visible = smoothstep(effectPower2 - (band + 0.2),
+                               effectPower2 - (band + 0.1), turb);
+    float suppress = smoothstep(effectPower2 - (band + 0.1),
+                                effectPower2 - band, turb);
+    float tintMix = smoothstep(effectPower2 - band,
+                               effectPower2 - 0.001, turb);
+    float field = blurred.a;
+    float level = 1.0 - (distanceAmount * 0.4 + 0.5);
+    float edgeGate = smoothstep(0.01, 0.12, field)
+        * smoothstep(1.0, 0.999, field);
+    float sharpness = (1.0 - strokeThickness * 0.9 * suppress);
+    float core = pow(max(0.0, 1.0 - abs(field - level)),
+                     sharpness * 30.0) * edgeGate;
+    float halo = pow(max(0.0, 1.0 - abs(field - level)),
+                     sharpness * 25.0) * edgeGate;
+    if (drawContourLines) {
+        vec2 rotated = plane;
+        rotated.y += midA * 0.1;
+        rotated *= spinMatrix(length(wobble * warpAmount * 1.1) * 0.2
+                              + tiltAngle * 0.0174533);
+        rotated.y += midA * 0.1;
+        float lines = saturate(sin(
+            (rotated.y + cycleOffset + wobble.y * warpAmount * 0.015)
+            * quantity)) * smoothstep(0.1, 0.2, midA);
+        core += pow(lines, sharpness * 30.0);
+        halo += pow(lines, sharpness * 25.0);
+    }
+    vec4 inner = vec4(pow(vec3(core), 1.0 / chosenColour.rgb), core)
+        * opacity;
+    vec4 outer = vec4(pow(vec3(halo), 1.0 / haloGlowColour.rgb), halo)
+        * haloGlow;
+    vec4 spark = saturate(inner + outer);
+    spark *= mix(chosenColour2, vec4(1.0), tintMix) * visible;
+    gl_FragColor = base * filledOutput * (1.0 - spark.a) + spark;
+}
+]]></program>
+</effectDefinition>

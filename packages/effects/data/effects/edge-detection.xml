@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-detection" title="Edge Detection" summary="Draws lines where brightness jumps abruptly, with softening, cutoff, and optional inversion." family="outlines" keywords="edge,drawing,neon">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<numeric key="softening" value="1." minimum="1." maximum="10." increment="0.01" label="Softening" />
+<numeric key="cutoffLevel" value="0." minimum="0." maximum="1." increment="0.001" label="Cutoff Level" />
+<toggle key="reverseOutput" value="false" label="Reverse Output" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float lumaAt(vec2 uv) {
+    return dot(sampleTexture(sourceLayer.image, uv).rgb,
+               vec3(0.2126, 0.7152, 0.0722));
+}
+float edgeStrength() {
+    vec2 stepUv = softening / textureSizeOf(sourceLayer.dimensions);
+    vec2 gradient = vec2(0.0);
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            float axial = (dx == 0 || dy == 0) ? 3.333 : 1.0;
+            float sample = lumaAt(screenUv + vec2(float(dx), float(dy)) * stepUv);
+            gradient += sample * axial * vec2(float(dx), float(dy));
+        }
+    }
+    return clamp(length(gradient) * 3.0 - cutoffLevel, 0.0, 1.0);
+}
+vec4 edgeOutput() {
+    float edge = edgeStrength();
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    return reverseOutput ? vec4(vec3(1.0 - edge), 1.0) * base.a
+                         : vec4(vec3(edge), 1.0) * base;
+}
+
+void main() { gl_FragColor = edgeOutput(); }
+]]></program>
+</effectDefinition>

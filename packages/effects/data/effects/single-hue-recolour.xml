@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.single-hue-recolour" title="Single Hue Recolour" summary="Brightness stays; all colour is steered into one chosen hue family." family="colour-lab" keywords="colour,stylish">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color-wheel key="tint" value="0,0,0" label="Colour Wash" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+vec3 triangularHue(float degrees) {
+    vec3 phase = mod(degrees / 60.0 + vec3(0.0, 4.0, 2.0), 6.0);
+    return 0.5 * clamp(abs(phase - 3.0) - 1.0, 0.0, 1.0);
+}
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 parts = splitColour(pixel.rgb);
+    vec2 targetChroma = splitColour(triangularHue(tint.x)).yz;
+    parts.yz += (targetChroma - parts.yz) * (tint.y * pixel.a);
+    gl_FragColor = vec4(joinColour(parts), pixel.a);
+}
+]]></program>
+</effectDefinition>

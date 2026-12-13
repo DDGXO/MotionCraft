@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.circle" title="Circle" summary="Ellipse from two axis radii, drawn with four cubic handles at the axis endpoints.">
+  <settings>
+    <vector2 key="dimensions" label="Dimensions" value="100,100" valueKind="dimensions" />
+  </settings>
+  <anchor key="e" setting="dimensions" anchorKind="horizontal" />
+  <anchor key="w" setting="dimensions" anchorKind="horizontal" inverted="x" />
+  <anchor key="n" setting="dimensions" anchorKind="vertical" inverted="y" />
+  <anchor key="s" setting="dimensions" anchorKind="vertical" />
+  <anchor key="se" setting="dimensions" anchorKind="plane" keepRatio="true" />
+  <anchor key="ne" setting="dimensions" anchorKind="plane" inverted="y" keepRatio="true" />
+  <anchor key="sw" setting="dimensions" anchorKind="plane" inverted="x" keepRatio="true" />
+  <anchor key="nw" setting="dimensions" anchorKind="plane" inverted="xy" keepRatio="true" />
+  <behavior language="javascript"><![CDATA[
+    // Four axis endpoints written out directly; each handle runs
+    // parallel to the neighbouring axis, shortened by the ellipse
+    // cubic factor.
+    const CUBIC = 0.5522847498307936;
+    function buildAnchors(settings) {
+      const { x: rx, y: ry } = settings.dimensions;
+      return {
+        n: [0, -ry], s: [0, ry], e: [rx, 0], w: [-rx, 0],
+        ne: [rx, -ry], se: [rx, ry], nw: [-rx, -ry], sw: [-rx, ry]
+      };
+    }
+    function buildOutline(settings) {
+      const { x: rx, y: ry } = settings.dimensions;
+      const hx = rx * CUBIC, hy = ry * CUBIC;
+      return [
+        { p: [0, -ry], in: [-hx, -ry], out: [hx, -ry] },
+        { p: [rx, 0], in: [rx, -hy], out: [rx, hy] },
+        { p: [0, ry], in: [hx, ry], out: [-hx, ry] },
+        { p: [-rx, 0], in: [-rx, hy], out: [-rx, -hy] },
+        { closed: true }
+      ];
+    }
+  ]]></behavior>
+</shapeDefinition>

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.channel-mixer" title="Channel Mixer" summary="Rebuilds each output channel from three chosen colours, then applies gamma and a shift." family="colour-lab" keywords="blur">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color key="redChannel" value="#FF0000" label="Red Channel" />
+        <color key="greenChannel" value="#00FF00" label="Green Channel" />
+        <color key="blueChannel" value="#0000FF" label="Blue Channel" />
+        <numeric key="gammaCorrection" value="1.0" minimum="0.01" maximum="9.99" label="Gamma Correction" increment="0.005" />
+        <numeric key="shiftAmount" value="0.0" minimum="-0.9" maximum="0.9" label="Shift Amount" increment="0.01" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = pixel.rgb / max(pixel.a, 0.00001);
+    mat3 basis = mat3(redChannel.rgb, greenChannel.rgb, blueChannel.rgb);
+    vec3 mixed = basis * straight;
+    vec3 lifted = max(mixed, vec3(0.0));
+    vec3 bent = lifted * exp2((1.0 / gammaCorrection - 1.0)
+        * log2(max(lifted, vec3(0.000000000001)))) + shiftAmount;
+    gl_FragColor = vec4(clamp(bent, 0.0, 1.0), 1.0) * pixel.a;
+}
+]]></program>
+</effectDefinition>

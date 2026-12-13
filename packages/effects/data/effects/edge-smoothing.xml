@@ -1,0 +1,103 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-smoothing" title="Edge Smoothing" summary="Stretches colour across and down at the edge, then trims back to the blurred shape." keywords="drawing,edge" family="outlines">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="horizontalBlurBuffer" sourceKind="passBuffer" />
+<media key="blurScratchBuffer" sourceKind="passBuffer" />
+<media key="blurFinalBuffer" sourceKind="passBuffer" />
+<media key="horizontalStreakBuffer" sourceKind="passBuffer" />
+<media key="verticalStreakBuffer" sourceKind="passBuffer" />
+<numeric key="effectPower" value="0.02" minimum="0.0" maximum="2.0" increment="0.01" label="Effect Power" />
+<toggle key="limitToLayer" label="Limit to Layer" value="false" />
+</settings>
+<renderPasses>
+<renderPass writesTo="horizontalBlurBuffer" />
+<renderPass writesTo="blurScratchBuffer" />
+<renderPass writesTo="blurFinalBuffer" />
+<renderPass writesTo="horizontalStreakBuffer" />
+<renderPass writesTo="verticalStreakBuffer" />
+<renderPass />
+</renderPasses>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 gaussianLine(sampler2D tex, vec2 uv, vec2 axis, float strengthValue) {
+    float radius = strengthValue * 0.0475 * length(previewSizePixels);
+    if (radius < 0.5) return sampleTexture(tex, uv);
+    float sigma = max(radius / 2.146, 0.001);
+    vec2 texelStep = axis / screenSizePixels;
+    vec4 weighted = vec4(0.0);
+    float weightTotal = 0.0;
+    for (int tap = -24; tap <= 24; tap++) {
+        float offset = radius * float(tap) / 24.0;
+        float weight = exp(-0.5 * (offset / sigma) * (offset / sigma));
+        weighted += sampleTexture(tex, uv + texelStep * offset) * weight;
+        weightTotal += weight;
+    }
+    return weighted / weightTotal;
+}
+
+bool runBlurPasses() {
+    if (passNumber == 0) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+        return true;
+    }
+    if (passNumber == 1) {
+        gl_FragColor = gaussianLine(horizontalBlurBuffer.image, screenUv, vec2(1.0, 0.0), effectPower);
+        return true;
+    }
+    if (passNumber == 2) {
+        gl_FragColor = gaussianLine(blurScratchBuffer.image, screenUv, vec2(0.0, 1.0), effectPower);
+        return true;
+    }
+    return false;
+}
+
+vec4 over(vec4 under, vec4 top) {
+    return top + under * (1.0 - top.a);
+}
+vec4 streakAlong(vec2 direction) {
+    float texel = direction.x != 0.0 ? 1.0 / screenSizePixels.x
+                                     : 1.0 / screenSizePixels.y;
+    float span = effectPower * 0.05;
+    int samples = int(clamp(span / texel, 1.01, 100.01));
+    vec4 accumulated = vec4(0.0);
+    for (int index = 1; index < 100; index++) {
+        if (index >= samples) break;
+        float offset = span * (float(index) / float(samples - 1) - 0.5);
+        vec2 at = screenUv + direction * offset;
+        vec4 sampled = passNumber == 3
+            ? sampleTexture(sourceLayer.image, at)
+            : sampleTexture(horizontalStreakBuffer.image, at);
+        accumulated = offset < 0.0 ? over(accumulated, sampled)
+                                   : over(sampled, accumulated);
+    }
+    return accumulated;
+}
+float edgeMask(float blurAlpha) {
+    float width = 0.05 / ((1.0 + effectPower) * (1.0 + effectPower));
+    return smoothstep(0.5 - width, 0.5 + width, blurAlpha);
+}
+void main() {
+    if (runBlurPasses()) return;
+    if (limitToLayer) {
+        if (passNumber == 3 || passNumber == 4) {
+            gl_FragColor = vec4(0.0);
+            return;
+        }
+        vec4 base = sampleTexture(sourceLayer.image, screenUv.st);
+        gl_FragColor = base
+            * edgeMask(sampleTexture(blurFinalBuffer.image, screenUv.st).a);
+        return;
+    }
+    if (passNumber == 3 || passNumber == 4) {
+        vec4 spread = over(streakAlong(vec2(1.0, 0.0)),
+                           streakAlong(vec2(0.0, 1.0)));
+        gl_FragColor = over(spread,
+                            sampleTexture(sourceLayer.image, screenUv));
+        return;
+    }
+    vec4 base = sampleTexture(verticalStreakBuffer.image, screenUv);
+    gl_FragColor = base
+        * edgeMask(sampleTexture(blurFinalBuffer.image, screenUv).a);
+}
+]]></program>
+</effectDefinition>

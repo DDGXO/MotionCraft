@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.polar-shift-map" title="Polar Shift Map" summary="Rotates and shifts pixels around a centre following the layer colour channels." family="warp" keywords="warp,brightnessMap">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <numeric key="tiltAngle" value="0" maximum="3600" minimum="-3600" increment="0.1" label="Tilt Angle" valueKind="degrees" />
+        <numeric key="insetOrOutset" value="0" maximum="1000" minimum="-1000" increment="0.1" label="Inset or Outset" />
+        <choice key="phiAngle" value="1" label="Phi Angle">
+            <option label="Brightness" value="0" />
+            <option label="Red Channel" value="1" />
+            <option label="Green Channel" value="2" />
+            <option label="Channel B" value="3" />
+        </choice>
+        <choice key="rhoValue" value="2" label="Rho Value">
+            <option label="Brightness" value="0" />
+            <option label="Red Channel" value="1" />
+            <option label="Green Channel" value="2" />
+            <option label="Channel B" value="3" />
+        </choice>
+        <choice key="edgeHandling" value="1" label="Edge Handling">
+            <option label="Repeat Count" value="0" />
+            <option label="Reflection" value="1" />
+            <option label="Clear Output" value="2" />
+            <option label="Tiled" value="3" />
+        </choice>
+        <vector2 key="middlePoint" label="Middle Point" />
+        <toggle key="fromTheMiddle" value="false" label="From the Middle" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        float channelValue(vec4 pixel, int which) {
+            vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+            if (which == 1) weights = vec3(1.0, 0.0, 0.0);
+            else if (which == 2) weights = vec3(0.0, 1.0, 0.0);
+            else if (which == 3) weights = vec3(0.0, 0.0, 1.0);
+            return dot(pixel.rgb, weights);
+        }
+        vec4 finishShift(vec2 at, float ownAlpha) {
+            bool outside = at.x < 0.0 || at.x > 1.0
+                || at.y < 0.0 || at.y > 1.0;
+            if (edgeHandling == 2 && outside) return vec4(0.0);
+            vec2 wrapped = at;
+            if (edgeHandling == 1) {
+                wrapped = vec2(1.0)
+                    - abs(mod(at, vec2(2.0)) - vec2(1.0));
+            } else if (edgeHandling == 3) {
+                wrapped = fract(at);
+            }
+            vec4 shifted = sampleTexture(compositionLayer.image, wrapped);
+            return edgeHandling == 0 ? shifted : shifted * ownAlpha;
+        }
+
+        void main() {
+            vec4 own = sampleTexture(sourceLayer.image, screenUv);
+            vec2 drive = vec2(channelValue(own, phiAngle),
+                channelValue(own, rhoValue));
+            if (fromTheMiddle) drive = drive * 2.0 - 1.0;
+            if (reverseOutput) drive = vec2(1.0) - drive;
+            bool known = phiAngle >= 0 && phiAngle <= 3
+                && rhoValue >= 0 && rhoValue <= 3;
+            vec2 amounts = known ? vec2(tiltAngle, insetOrOutset)
+                : vec2(0.0);
+            vec2 polarPush = amounts * drive * own.a;
+            vec2 pivot = layerCenterUv
+                + middlePoint * vec2(0.001, -0.001);
+            float squash = screenSizePixels.y / screenSizePixels.x;
+            vec2 spoke = screenUv - pivot;
+            spoke.y *= squash;
+            float turn = polarPush.x * 0.0174533;
+            vec2 basis = vec2(cos(turn), sin(turn));
+            spoke = vec2(dot(spoke, vec2(basis.x, -basis.y)),
+                dot(spoke, vec2(basis.y, basis.x)));
+            float radius = sqrt(dot(spoke, spoke));
+            if (radius > 0.0) {
+                spoke += spoke / radius
+                    * (polarPush.y / length(screenSizePixels));
+            }
+            spoke.y /= squash;
+            gl_FragColor = finishShift(pivot + spoke, own.a);
+        }
+]]></program>
+</effectDefinition>

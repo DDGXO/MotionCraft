@@ -1,0 +1,191 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.scattered-copies-field" title="Scattered Copies Field" summary="Many copies scattered through depth layers with random size, angle, colour, and density." family="copies" keywords="particle,repeat,random">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector3 key="placement" label="Placement" />
+<numeric key="thickness" value="0.3" minimum="0" maximum="1.0" label="Thickness" increment="0.001" />
+<numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+<numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+<numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+<numeric key="dimensions" value=".5" minimum="0.0" maximum="1.0" label="Dimensions" increment="0.001" />
+<numeric key="tiltAngle" value="0.0" minimum="-3600.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+<numeric key="sizeVariation" value=".5" minimum="0" maximum="1" label="Size Variation" increment="0.01" valueKind="percentage" />
+<numeric key="angleVariation" value=".0" minimum="0" maximum="1" label="Angle Variation" increment="0.01" valueKind="percentage" />
+<range key="level" value="15" minimum="1" maximum="20" label="Level" increment="1" />
+<numeric key="fadeAmount" value="1" minimum="0" maximum="1" increment="0.001" label="Fade Amount" valueKind="percentage" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<numeric key="slackAmount" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Slack Amount" valueKind="percentage" />
+<choice key="mixingMethod" label="Mixing Method">
+<option label="Standard" value="0" /><option label="Multiply Amount" value="1" /><option label="Screen Blend" value="2" />
+</choice>
+<choice key="colouringMethod" label="Colouring Method">
+<option label="No Fill" value="0" />
+<option label="Solid Fill" value="1" activates="colourSlot1,keepBrightness,keepColourRichness" />
+<option label="Random, One Colour" value="2" activates="colourSlot1,keepBrightness,keepColourRichness" />
+<option label="Random, Two Colours" value="3" activates="colourSlot1,colourSlot2,keepBrightness,keepColourRichness,blendHueSmoothly" />
+<option label="Random, Three Colours" value="4" activates="colourSlot1,colourSlot2,colourSlot3,keepBrightness,keepColourRichness,blendHueSmoothly" />
+<option label="Depth, One Colour" value="5" activates="colourSlot1,keepBrightness,keepColourRichness" />
+<option label="Depth, Two Colours" value="6" activates="colourSlot1,colourSlot2,keepBrightness,keepColourRichness,blendHueSmoothly" />
+<option label="Depth, Three Colours" value="7" activates="colourSlot1,colourSlot2,colourSlot3,keepBrightness,keepColourRichness,blendHueSmoothly" />
+<option label="Depth plus Random" value="8" activates="colourSlot1,colourSlot2,colourSlot3,keepBrightness,keepColourRichness,blendHueSmoothly" />
+</choice>
+<color key="colourSlot1" value="#FF55AA" label="Colour Slot 1" initiallyEnabled="false" />
+<color key="colourSlot2" value="#55AAFF" label="Colour Slot 2" initiallyEnabled="false" />
+<color key="colourSlot3" value="#FFAA55" label="Colour Slot 3" initiallyEnabled="false" />
+<toggle key="keepBrightness" label="Keep Brightness" value="true" />
+<toggle key="keepColourRichness" label="Keep Colour Richness" value="false" />
+<toggle key="blendHueSmoothly" label="Blend Hue Smoothly" value="false" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float cellHash(vec3 seedValue) {
+    return fract(sin(dot(seedValue, vec3(127.1, 311.7, 74.7)))
+        * 43758.5453123);
+}
+vec2 cellHashPair(vec3 seedValue) {
+    return vec2(cellHash(seedValue + vec3(5.124, 0.0, 0.0)),
+                cellHash(seedValue + vec3(0.0, 3.0, 0.0)));
+}
+vec3 rgbToHsv(vec3 colour) {
+    float high = max(colour.r, max(colour.g, colour.b));
+    float low = min(colour.r, min(colour.g, colour.b));
+    float span = high - low;
+    float hue = 0.0;
+    if (span > 0.00001) {
+        if (high == colour.r)
+            hue = mod((colour.g - colour.b) / span, 6.0);
+        else if (high == colour.g)
+            hue = (colour.b - colour.r) / span + 2.0;
+        else
+            hue = (colour.r - colour.g) / span + 4.0;
+        hue /= 6.0;
+    }
+    float saturation = high > 0.00001 ? span / high : 0.0;
+    return vec3(hue, saturation, high);
+}
+vec3 hsvToRgb(vec3 hsv) {
+    vec3 ramp = abs(fract(hsv.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0))
+        * 6.0 - 3.0);
+    return hsv.z * mix(vec3(1.0), clamp(ramp - 1.0, 0.0, 1.0), hsv.y);
+}
+vec4 blendTint(vec4 first, vec4 second, float amount) {
+    if (!blendHueSmoothly) return mix(first, second, amount);
+    return vec4(hsvToRgb(mix(rgbToHsv(first.rgb),
+                             rgbToHsv(second.rgb), amount)),
+                mix(first.a, second.a, amount));
+}
+vec4 tintForCell(vec3 cellId, float depth) {
+    float pick = cellHash(cellId + vec3(0.1974, 0.0, 0.0));
+    if (colouringMethod == 1) return colourSlot1;
+    if (colouringMethod == 2) return colourSlot1 * pick;
+    if (colouringMethod == 3)
+        return blendTint(colourSlot1, colourSlot2, pick);
+    if (colouringMethod == 4) {
+        vec2 pair = cellHashPair(cellId);
+        return blendTint(blendTint(colourSlot1, colourSlot2, pair.x),
+                         colourSlot3, pair.y);
+    }
+    if (colouringMethod == 5) return colourSlot1 * depth;
+    if (colouringMethod == 6)
+        return blendTint(colourSlot1, colourSlot2, depth);
+    if (colouringMethod == 7)
+        return depth < 0.5
+            ? blendTint(colourSlot1, colourSlot2, depth * 2.0)
+            : blendTint(colourSlot2, colourSlot3, (depth - 0.5) * 2.0);
+    if (colouringMethod == 8)
+        return blendTint(colourSlot3,
+                         blendTint(colourSlot1, colourSlot2, pick), depth);
+    return vec4(0.0);
+}
+vec3 unpremultiply(vec4 colour) {
+    return colour.a <= 0.0 ? vec3(0.0) : colour.rgb / colour.a;
+}
+vec4 scatterCell(vec2 plane, float layerIndex, float depth) {
+    vec2 grid = plane * 10.0;
+    vec3 cellId = vec3(floor(grid), layerIndex);
+    float size = dimensions;
+    if (sizeVariation >= 0.0001) {
+        float variation = cellHash(cellId + vec3(0.351, 0.0, 0.0));
+        size = min(dimensions,
+                   dimensions * (1.0 + (variation - 0.5) * sizeVariation));
+    }
+    float threshold = cellHash(cellId);
+    size *= smoothstep(threshold, threshold + 0.008, thickness);
+    if (size < 0.00001) return vec4(0.0);
+    float angle = angleVariation < 0.0001 ? 0.0
+        : (cellHash(cellId + vec3(0.2793, 0.0, 0.0)) - 0.5)
+            * angleVariation * 12.56636;
+    vec2 uv = fract(grid) - 0.5;
+    uv *= layerSizePixels.x > layerSizePixels.y
+        ? vec2(1.0, layerSizePixels.x / layerSizePixels.y)
+        : vec2(layerSizePixels.y / layerSizePixels.x, 1.0);
+    uv /= size;
+    float room = 1.0 / size - 1.0;
+    vec2 jitter = abs(patternEvolution) > 0.001
+        ? mix(cellHashPair(cellId + floor(patternEvolution)),
+              cellHashPair(cellId + floor(patternEvolution + 1.0)),
+              fract(patternEvolution))
+        : cellHashPair(cellId);
+    uv += clamp((jitter - 0.5) * max(1.0, room) * slackAmount,
+                -room, room);
+    float turn = angle + tiltAngle * 0.0174532925;
+    float c = cos(turn);
+    float s = sin(turn);
+    uv = mat2(c, -s, s, c) * uv;
+    uv += 0.5;
+    uv.y = 1.0 - uv.y;
+    vec4 texel = sampleTexture(sourceLayer.image,
+        (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy);
+    vec4 tint = tintForCell(cellId, depth);
+    if (keepBrightness || keepColourRichness) {
+        vec3 texHsv = rgbToHsv(unpremultiply(texel));
+        vec3 tintHsv = rgbToHsv(unpremultiply(tint));
+        if (keepBrightness) tintHsv.z = texHsv.z;
+        if (keepColourRichness) tintHsv.y = texHsv.y;
+        return vec4(hsvToRgb(mix(texHsv, tintHsv, tint.a)), 1.0) * texel.a;
+    }
+    return vec4(mix(unpremultiply(texel), unpremultiply(tint), tint.a),
+                1.0) * texel.a;
+}
+void main() {
+    vec2 plane = layerUv;
+    plane.y = 1.0 - plane.y;
+    plane -= 0.5;
+    plane.x *= layerSizePixels.x / layerSizePixels.y;
+    plane /= sizeFactor * 6.0;
+    vec2 parallax = placement.xy / 1000.0 + 25.35;
+    float depthPos = placement.z / 100.0;
+    float depthFrac = fract(depthPos);
+    float baseLayer = floor(depthPos);
+    vec4 result = vec4(0.0);
+    for (int step = 19; step >= 0; step--) {
+        float index = float(step);
+        if (index >= level) continue;
+        vec2 uv = plane * ((1.0 + index) - depthFrac) / 9.0 + parallax;
+        float depthFade = smoothstep(level, level * (0.9999 - fadeAmount),
+                                     (index + 1.0) - depthFrac);
+        vec4 layerColour = scatterCell(uv, baseLayer + index
+                                       + randomSeed / 5.0, depthFade)
+            * opacity * depthFade;
+        if (mixingMethod == 1) {
+            vec3 fg = layerColour.a < 0.0001 ? vec3(0.0)
+                : layerColour.rgb / layerColour.a;
+            vec3 bg = result.a < 0.0001 ? vec3(1.0)
+                : result.rgb / result.a;
+            result = result * (1.0 - layerColour.a)
+                + vec4(fg * bg, 1.0) * layerColour.a;
+        } else if (mixingMethod == 2) {
+            vec3 fg = layerColour.a < 0.0001 ? vec3(1.0)
+                : layerColour.rgb / layerColour.a;
+            vec3 bg = result.a < 0.0001 ? vec3(0.0)
+                : result.rgb / result.a;
+            result = result * (1.0 - layerColour.a)
+                + vec4(1.0 - (1.0 - fg) * (1.0 - bg), 1.0)
+                    * layerColour.a;
+        } else {
+            result = result * (1.0 - layerColour.a) + layerColour;
+        }
+    }
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

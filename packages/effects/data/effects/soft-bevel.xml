@@ -1,0 +1,96 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.soft-bevel" title="Soft Bevel" summary="Smooth lit bevelled edge with separate diffuse light and specular sheen colours." family="glow-shadow" keywords="edge,drawing">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+<range key="radialReach" value="44.0" minimum="0.0" maximum="200.0" label="Radial Reach" />
+<range key="diffuseLightTilt" value="45.0" minimum="0.0" maximum="360.0" label="Diffuse Light Tilt" valueKind="wholeNumber" />
+<range key="specularHighlightTilt" value="45.0" minimum="0.0" maximum="360.0" label="Specular Highlight Tilt" valueKind="wholeNumber" />
+<color key="diffuseLightColour" value="#FFFFFF" label="Diffuse Light Colour" />
+<color key="specularHighlightColour" value="#FFFFFF" label="Specular Highlight Colour" />
+<range key="diffuseLightForce" value="0.5" minimum="0.0" maximum="1.0" label="Diffuse Light Force" />
+<range key="specularHighlightForce" value="1.0" minimum="0.0" maximum="1.0" label="Specular Highlight Force" />
+<range key="diffuseLightHeightAngle" value="0.0" minimum="0.0" maximum="5.0" label="Diffuse Light Height Angle" />
+<range key="specularHighlightHeightAngle" value="2.2" minimum="0.0" maximum="5.0" label="Specular Highlight Height Angle" />
+<range key="specularCoefficientValue" value="35.0" minimum="1.0" maximum="50.0" label="Specular Coefficient Value" />
+</settings>
+<renderPasses>x
+<renderPass writesTo="horizontalDistanceBuffer" />
+<renderPass />
+</renderPasses>
+<program programKind="fragment"><![CDATA[
+// Distances travel between passes as a fraction of the search
+// cap, split across two 8-bit channels: whole 1/255 steps in the
+// first channel, the leftover fraction of a step in the second.
+// Alpha below one 8-bit step counts as empty.
+const float EMPTY_ALPHA = 1.0 / 255.0;
+vec2 packDistance(float dist, float cap) {
+    float steps = clamp(dist / cap, 0.0, 1.0) * 65025.0;
+    float whole = floor(steps / 255.0);
+    return vec2(whole, steps - whole * 255.0) / 255.0;
+}
+float unpackDistance(vec2 packed, float cap) {
+    return dot(packed, vec2(255.0, 1.0)) / 255.0 * cap;
+}
+
+void main() {
+    vec2 dims = textureSizeOf(sourceLayer.dimensions);
+    // Reach is measured against a frame whose average side is
+    // 1024 pixels, so the same setting looks alike at any size.
+    float scaledRadius = radialReach * (dims.x + dims.y) / 2048.0;
+    float cap = max(scaledRadius * 2.0, 2.0);
+    int span = max(1, int(scaledRadius));
+    vec2 texel = 1.0 / dims;
+    if (passNumber == 0) {
+        // Nearest empty texel to the left (rg) and to the right (ba).
+        vec2 nearest = vec2(cap);
+        for (int step = -span; step < span; step++) {
+            float alpha = sampleTexture(sourceLayer.image,
+                vec2(screenUv.s + float(step) * texel.x, screenUv.t)).a;
+            if (alpha >= EMPTY_ALPHA) continue;
+            if (step < 0) nearest.x = min(nearest.x, abs(float(step)));
+            else nearest.y = min(nearest.y, abs(float(step)));
+        }
+        nearest = min(nearest, vec2(cap));
+        gl_FragColor = vec4(packDistance(nearest.x, cap),
+                            packDistance(nearest.y, cap));
+        return;
+    }
+    // Quadrant distances to empty space: xy from rows below, zw from above.
+    vec4 quadrant = vec4(cap * 2.0);
+    for (int step = -span; step < span; step++) {
+        vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+            vec2(screenUv.s, screenUv.t + float(step) * texel.y));
+        vec2 horizontal = vec2(unpackDistance(stored.rg, cap),
+                               unpackDistance(stored.ba, cap));
+        vec2 diagonal = vec2(
+            length(vec2(horizontal.x, abs(float(step)))),
+            length(vec2(horizontal.y, abs(float(step)))));
+        if (step < 0) quadrant.zw = min(quadrant.zw, diagonal);
+        else quadrant.xy = min(quadrant.xy, diagonal);
+    }
+    vec4 shaped = smoothstep(0.0, 1.0, quadrant / max(scaledRadius, 1e-5));
+    vec3 slope = vec3(
+        (-shaped.x + shaped.y - shaped.z + shaped.w) * 0.25,
+        (shaped.x + shaped.y - shaped.z - shaped.w) * 0.25,
+        -(shaped.x + shaped.y + shaped.z + shaped.w) * 0.25);
+    vec3 normal = normalize(slope);
+    float diffuseAngle = diffuseLightTilt * 0.0174533;
+    float specularAngle = specularHighlightTilt * 0.0174533;
+    vec3 diffuseLight = vec3(cos(diffuseAngle), -sin(diffuseAngle),
+                             -diffuseLightHeightAngle);
+    vec3 specularLight = vec3(cos(specularAngle), -sin(specularAngle),
+                              -specularHighlightHeightAngle);
+    vec4 original = sampleTexture(sourceLayer.image, screenUv.st);
+    vec4 diffuse = diffuseLightColour
+        * dot(normal, normalize(diffuseLight))
+        * diffuseLightForce * original.a;
+    vec4 specular = specularHighlightColour
+        * pow(dot(normal, normalize(specularLight)),
+              specularCoefficientValue)
+        * specularHighlightForce * original.a;
+    vec4 lit = diffuse + original * (1.0 - diffuse.a);
+    gl_FragColor = specular + lit * (1.0 - specular.a);
+}
+]]></program>
+</effectDefinition>

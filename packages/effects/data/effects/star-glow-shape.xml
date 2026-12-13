@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.star-glow-shape" title="Star Glow Shape" summary="One glowing star: radial falloff shaped by angular spikes, point count selectable." family="glow-shadow" keywords="procedural,shape">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector2 key="placement" label="Placement" />
+<numeric key="radialReach" value="0.3" minimum="0.0" maximum="2.5" label="Radial Reach" increment="0.005" />
+<numeric key="lightness" value="3.0" minimum="0.0" maximum="5" label="Lightness" increment="0.005" />
+<numeric key="glossLevel" value="-0.1" minimum="-1" maximum="1" label="Gloss Level" increment="0.005" />
+<color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+<range key="pointCount" value="5" minimum="3" maximum="32" label="Point Count" increment="1" valueKind="wholeNumber" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<choice key="mixingMethod" value="2" label="Mixing Method">
+<option label="Standard" value="0" /><option label="Multiply Amount" value="1" /><option label="Screen Blend" value="2" />
+</choice>
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // One glowing star: radial falloff shaped by angular spikes.
+    float starStrength(vec2 point) {
+        vec2 offset = point - placement / 1000.0;
+        float innerRadius = radialReach * glossLevel * 0.995;
+        float radial = smoothstep(radialReach, innerRadius, length(offset));
+        float halfTurns = (atan(offset.x, offset.y) + 3.14159) * 0.5;
+        float spikes = smoothstep(radial, innerRadius,
+                                  abs(sin(halfTurns * pointCount)));
+        return clamp((radial * 1.264 + spikes) * radial * radial, 0.0, 1.0);
+    }
+
+    void main() {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = vec2(layerUv.x, 1.0 - layerUv.y) - 0.5;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        float glow = starStrength(point);
+        vec3 starColour = mix(chosenColour.rgb + vec3(0.15), vec3(1.0), 0.05);
+        vec4 layer = clamp(vec4(starColour * glow * lightness, 1.0), 0.0, 1.0) * glow;
+        vec3 plainBase = base.rgb / max(base.a, 0.0001);
+        vec4 result;
+        if (mixingMethod == 1) {
+            result = vec4(plainBase * layer.rgb, 1.0) * base.a;
+        } else if (mixingMethod == 2) {
+            result = vec4(1.0 - (1.0 - plainBase) * (1.0 - layer.rgb), 1.0) * base.a;
+        } else {
+            vec4 front = layer * base.a;
+            result = base * (1.0 - front.a) + front;
+        }
+        gl_FragColor = mix(base, result, opacity);
+    }
+    ]]></program>
+</effectDefinition>

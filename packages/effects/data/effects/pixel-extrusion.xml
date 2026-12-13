@@ -1,0 +1,174 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.pixel-extrusion" title="Pixel Extrusion" summary="Extrudes the pixel shape into three-dimensional thickness with interior colour and fade." family="depth" keywords="3d,lighting" allowsOverdraw="true" maximumOverdraw="0.2">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="blurBuffer" sourceKind="passBuffer" />
+        <rotation key="facing" label="Facing" />
+        <vector3 key="turnAngle" label="Turn Angle" valueKind="rotationAngles" />
+        <numeric key="horizontalSize" value="1.0" minimum="0.01" maximum="10" label="Horizontal Size" increment="0.001" valueKind="percentage" />
+        <numeric key="verticalSize" value="1.0" minimum="0.01" maximum="10" label="Vertical Size" increment="0.001" valueKind="percentage" />
+        <numeric key="depthAmount" value="0.1" minimum="0.01" maximum="10" label="Depth Amount" increment="0.001" />
+        <constant key="strength" value="0.1" />
+        <vector3 key="placement" value="0.,100.,500." label="Placement" increment="0.01" />
+        <numeric key="sizeFactor" value="1.0" minimum="0" maximum="10.0" label="Size Factor" increment="0.01" />
+        <color key="interiorColour" value="#3366AA" label="Interior Colour" />
+        <range key="interiorAmount" value="0.00" minimum="0.0" maximum="1" label="Interior Amount" valueKind="percentage" />
+        <color key="fadeAmountColour" value="#AA3366" label="Fade Amount Colour" />
+        <range key="fadeAmount" value="0.00" minimum="0.0" maximum="1" label="Fade Amount" valueKind="percentage" />
+        <choice key="surfaceShading" value="1" label="Surface Shading">
+            <option label="Flat Shading" value="0" />
+            <option label="Point Lighting" value="1" />
+            <option label="Directional Lighting" value="2" />
+            <option label="Depth Image" value="3" />
+            <option label="Normal Image" value="4" />
+            <option label="Normal and Depth Images" value="5" />
+        </choice>
+        <numeric key="forceLevel" value="1.0" minimum="0" maximum="2" increment="0.001" label="Force Level" valueKind="percentage" />
+        <numeric key="glossLevel" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+        <numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="150.0" label="Highlight Strength" increment="0.5" />
+        <numeric key="ambientLight" value="0.1" minimum="0.0" maximum="1.0" label="Ambient Light" increment="0.01" />
+        <color key="chosenColour" value="#FFFFFF" label="Chosen Colour" />
+        <vector2 key="heading" value="75,-75" label="Heading" />
+        <numeric key="heightAngle" value="100" minimum="-100" maximum="800" label="Height Angle" increment="0.5" />
+        <range key="calculationPrecision" value="200" minimum="10" maximum="800" label="Calculation Precision" valueKind="wholeNumber" increment="1" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="blurBuffer" usesEffect="motioncraft.effect.soft-gaussian-blur" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="vertex" precisionLevel="high"><![CDATA[
+varying mat4 worldToLocal;
+vec4 quatAxis(vec3 axis, float angle) {
+  return vec4(axis * sin(angle * 0.5), cos(angle * 0.5));
+}
+vec4 quatCompose(vec4 a, vec4 b) {
+  return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz),
+              a.w * b.w - dot(a.xyz, b.xyz));
+}
+mat4 quatMatrix(vec4 q) {
+  float xx = q.x * q.x; float yy = q.y * q.y; float zz = q.z * q.z;
+  float xy = q.x * q.y; float xz = q.x * q.z; float yz = q.y * q.z;
+  float wx = q.w * q.x; float wy = q.w * q.y; float wz = q.w * q.z;
+  return mat4(1.0 - 2.0 * (yy + zz), 2.0 * (xy + wz), 2.0 * (xz - wy), 0.0,
+              2.0 * (xy - wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz + wx), 0.0,
+              2.0 * (xz + wy), 2.0 * (yz - wx), 1.0 - 2.0 * (xx + yy), 0.0,
+              0.0, 0.0, 0.0, 1.0);
+}
+void main() {
+  initializeVertexOutput();
+  vec3 turns = turnAngle * 0.0174533 * vec3(1.0, -1.0, 1.0);
+  vec4 q = quatCompose(quatAxis(vec3(0.0, 0.0, 1.0), turns.z),
+           quatCompose(quatAxis(vec3(1.0, 0.0, 0.0), turns.x),
+                       quatAxis(vec3(0.0, 1.0, 0.0), turns.y)));
+  worldToLocal = facing * quatMatrix(q);
+}
+]]></program>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+varying mat4 worldToLocal;
+vec2 slabHalfExtents() {
+  float largest = max(layerSizePixels.x, layerSizePixels.y);
+  return vec2(horizontalSize, verticalSize) * 0.5 * layerSizePixels / largest;
+}
+vec3 toLocal(vec3 worldPoint) {
+  return (vec4(worldPoint - placement / 100.0, 1.0) * worldToLocal).xyz;
+}
+vec2 layerUvOf(vec3 local, vec3 size) {
+  return (local.xy / size.xy + 1.0) * 0.5;
+}
+vec2 toScreen(vec2 uv) {
+  return (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+// Returns (safe step length, normalised depth inside the slab).
+vec2 densityStep(vec3 point) {
+  vec3 local = toLocal(point);
+  vec3 size = vec3(slabHalfExtents(), depthAmount);
+  vec2 mappedUv = toScreen(layerUvOf(local, size));
+  float sharpAlpha = sampleTexture(sourceLayer.image, mappedUv).a;
+  float softAlpha = sampleTexture(blurBuffer.image, mappedUv).a;
+  float density = max(saturate(softAlpha * 2.0), sharpAlpha);
+  float densityGap = (1.0 - density) * length(size) * 2.0
+                   * (1.0 + strength) / calculationPrecision;
+  vec3 outside = abs(local) - size * vec3(2.0, 2.0, 1.0);
+  float boxGap = length(max(outside, 0.0))
+               + min(max(outside.x, max(outside.y, outside.z)), 0.0);
+  float depth01 = (local.z / size.z + 1.0) * 0.5;
+  return vec2(max(densityGap, boxGap), depth01);
+}
+vec2 marchDensity(vec3 origin, vec3 direction) {
+  float travelled = 0.0;
+  float depth01 = -1.0;
+  for (int step = 0; step < int(calculationPrecision); step++) {
+    vec2 info = densityStep(origin + direction * travelled);
+    travelled += info.x;
+    if (info.x < 0.0000001 || travelled > 10000.0) {
+      depth01 = info.y;
+      break;
+    }
+  }
+  return vec2(travelled, depth01);
+}
+vec3 surfaceNormal(vec3 point) {
+  float e = 0.01;
+  vec3 gradient =
+      vec3(1.0, -1.0, -1.0) * densityStep(point + vec3(e, -e, -e)).x
+    + vec3(-1.0, -1.0, 1.0) * densityStep(point + vec3(-e, -e, e)).x
+    + vec3(-1.0, 1.0, -1.0) * densityStep(point + vec3(-e, e, -e)).x
+    + vec3(1.0, 1.0, 1.0) * densityStep(point + vec3(e, e, e)).x;
+  return normalize(gradient);
+}
+vec4 shadeSurface(vec4 texel, vec3 point, vec3 normal, float travelled) {
+  float fade = smoothstep(30.0, 9.0, travelled)
+             * smoothstep(0.3, 0.2, normal.z);
+  if (surfaceShading == 0) return texel * fade;
+  if (surfaceShading >= 3) {
+    vec2 extents = slabHalfExtents();
+    float span = max(max(extents.x, extents.y), depthAmount) * 2.5;
+    float depth01 = 1.0 - ((travelled - placement.z / 100.0 + span * 0.5) / span);
+    vec3 rgb = surfaceShading == 3 ? vec3(depth01)
+             : surfaceShading == 4 ? normal * 0.5 + 0.5
+                                   : (normal * 0.5 + 0.5) * depth01;
+    return vec4(rgb, 1.0) * fade;
+  }
+  vec3 lamp = vec3(heading.x * 0.5, -heading.y * 0.5, -heightAngle * 2.0);
+  float lit = dot(normal, normalize(surfaceShading == 2 ? lamp : lamp - point));
+  vec3 rgb = texel.rgb * (ambientLight
+             + chosenColour.rgb * lit * (1.0 - ambientLight)) * forceLevel;
+  rgb = mix(rgb * (1.0 - glossLevel * 0.1), vec3(1.0),
+            glossLevel * pow(lit, highlightStrength));
+  return vec4(rgb, texel.a) * fade;
+}
+void main() {
+  vec2 plane = layerUv - 0.5;
+  if (layerSizePixels.x < layerSizePixels.y)
+    plane.x *= layerSizePixels.x / layerSizePixels.y;
+  else
+    plane.y *= layerSizePixels.y / layerSizePixels.x;
+  plane /= sizeFactor * 5.8;
+  vec3 origin = vec3(0.0, 1.0, -1.0);
+  vec3 direction = normalize(vec3(plane, 1.0));
+  vec2 march = marchDensity(origin, direction);
+  float travelled = march.x;
+  float relativeZ = march.y;
+  vec3 hit = origin + direction * travelled;
+  vec3 normal = surfaceNormal(hit);
+  vec3 local = toLocal(hit);
+  vec2 extents = slabHalfExtents();
+  vec3 unit = local / vec3(extents, depthAmount);
+  vec2 mappedUv = toScreen((unit.xy + 1.0) * 0.5);
+  vec4 sharp = sampleTexture(sourceLayer.image, mappedUv);
+  vec4 soft = sampleTexture(blurBuffer.image, mappedUv);
+  vec4 texel;
+  if (soft.a > sharp.a && soft.a > 0.25) texel = soft / soft.a;
+  else if (sharp.a > 0.25) texel = sharp / sharp.a;
+  else texel = sharp;
+  if (relativeZ > 0.001 && relativeZ < 0.999) {
+    if (interiorAmount > 0.0)
+      texel = mix(texel, interiorColour * texel.a, interiorAmount);
+    if (fadeAmount > 0.0)
+      texel = mix(texel, fadeAmountColour * texel.a, fadeAmount * relativeZ);
+  }
+  float visible = (extents.x < 0.0105 || extents.y < 0.0105) ? 0.0 : 1.0;
+  gl_FragColor = shadeSurface(texel, hit, normal, travelled) * visible;
+}
+]]></program>
+</effectDefinition>

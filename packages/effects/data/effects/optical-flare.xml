@@ -1,0 +1,110 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.optical-flare" title="Optical Flare" summary="Lens ghosts strung along the axis opposite the light, plus a spiked star and halo ring at the source." family="glow-shadow" keywords="procedural">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="placement" value="250,-250" label="Placement" />
+        <numeric key="radialReach" value="1.0" minimum="-5.0" maximum="5" label="Radial Reach" increment="0.005" />
+        <numeric key="lightness" value="3.0" minimum="0.0" maximum="10" label="Lightness" increment="0.005" />
+        <numeric key="glossLevel" value="-.8" minimum="-3" maximum="3" label="Gloss Level" increment="0.01" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <range key="pointCount" value="6" minimum="3" maximum="32" label="Point Count" increment="1" valueKind="wholeNumber" />
+        <numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+        <choice key="mixingMethod" value="2" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Lens ghosts strung along the line through the centre opposite the
+    // light source, plus a spiked star and a halo ring at the source.
+    float ghostDisc(vec2 point, vec2 centre, float radius, float softness) {
+        float distanceToCentre = length(point - centre);
+        float innerEdge = radius * (1.0 - softness);
+        float coreEdge = radius * (1.0 - softness * 2.0);
+        float rim = smoothstep(radius, innerEdge, distanceToCentre)
+                  - smoothstep(innerEdge, coreEdge, distanceToCentre);
+        float body = smoothstep(radius, coreEdge, distanceToCentre) * 1.608;
+        return rim + body;
+    }
+
+    float haloRing(vec2 point, vec2 centre, float radius, float softness) {
+        float distanceToCentre = length(point - centre);
+        float innerEdge = radius * (1.0 - softness);
+        float coreEdge = radius * (1.0 - softness * 2.0);
+        float band = smoothstep(radius, innerEdge, distanceToCentre)
+                   - smoothstep(innerEdge, coreEdge, distanceToCentre);
+        float fill = smoothstep(0.0, radius, distanceToCentre) * 0.880
+                   * smoothstep(radius + softness * 0.5, radius, distanceToCentre);
+        return band + fill;
+    }
+
+    float spikedStar(vec2 point, vec2 centre, float radius,
+                     float innerScale, float tipCount) {
+        vec2 offset = point - centre;
+        float innerRadius = radius * innerScale;
+        float falloff = smoothstep(radius, innerRadius, length(offset));
+        float halfTurns = (atan(offset.x, offset.y) + 3.14159) * 0.5;
+        float spikes = smoothstep(falloff, innerRadius,
+                                  abs(sin(halfTurns * tipCount)));
+        return clamp((falloff * 1.264 + spikes) * falloff * falloff, 0.0, 1.0);
+    }
+
+    float flareStrength(vec2 point, vec2 source) {
+        vec2 opposite = -source;
+        vec2 axis = opposite - source;
+        float exposure = 1.0 - 0.8 * length(source) + 0.4 * glossLevel * 0.995;
+        // Ghost layout along the axis: position, size, softness.
+        vec3 ghosts[9];
+        ghosts[0] = vec3(1.102, 0.121, 0.258);
+        ghosts[1] = vec3(1.000, 0.092, 0.268);
+        ghosts[2] = vec3(0.892, 0.132, 0.268);
+        ghosts[3] = vec3(0.740, 0.076, 0.148);
+        ghosts[4] = vec3(0.428, 0.044, 0.148);
+        ghosts[5] = vec3(0.484, 0.028, 0.268);
+        ghosts[6] = vec3(0.564, 0.020, 0.268);
+        ghosts[7] = vec3(0.276, 0.020, 0.268);
+        ghosts[8] = vec3(0.204, 0.076, 0.228);
+        float total = 0.0;
+        for (int ghost = 0; ghost < 9; ghost++) {
+            total += ghostDisc(point, source + axis * ghosts[ghost].x,
+                               ghosts[ghost].y * radialReach, ghosts[ghost].z);
+        }
+        total *= 0.116;
+        vec2 starCentre = source + axis * 0.820;
+        float starScale = -0.620 + exposure * 0.1;
+        total += spikedStar(point, starCentre, 0.164 * radialReach,
+                            starScale, pointCount) * exposure;
+        total += spikedStar(point, starCentre, 0.164 * radialReach,
+                            starScale, pointCount * 2.0) * 0.440 * exposure;
+        total += spikedStar(point, source, 0.468 * radialReach,
+                            -0.236 + exposure * 0.1, pointCount) * 5.032 * exposure;
+        total += haloRing(point, source, 0.534 * exposure * radialReach, 0.052) * 0.296;
+        total += smoothstep(0.12 * radialReach, 0.05 * radialReach,
+                            length(point - source)) * max(0.2, 0.1 + exposure);
+        return total;
+    }
+
+    void main() {
+        vec4 fill = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = vec2(layerUv.x, 1.0 - layerUv.y) - 0.5;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        float strength = flareStrength(point, placement / 1000.0);
+        vec3 flareColour = mix(chosenColour.rgb + vec3(0.15), vec3(1.0), 0.05);
+        vec4 layer = clamp(vec4(flareColour * strength * lightness, 1.0),
+                           0.0, 1.0) * strength;
+        vec3 plainFill = fill.rgb / max(fill.a, 0.0001);
+        vec4 result;
+        if (mixingMethod == 1) {
+            result = vec4(plainFill * layer.rgb, 1.0) * fill.a;
+        } else if (mixingMethod == 2) {
+            result = vec4(1.0 - (1.0 - plainFill) * (1.0 - layer.rgb), 1.0) * fill.a;
+        } else {
+            vec4 front = layer * fill.a;
+            result = fill * (1.0 - front.a) + front;
+        }
+        gl_FragColor = mix(fill, clamp(result, 0.0, 1.0), opacity);
+    }
+    ]]></program>
+</effectDefinition>

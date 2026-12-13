@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.flicker-switch" title="Flicker Switch" summary="Randomly flickers layer brightness like an unstable lamp, driven by time or position." family="motion" keywords="opacity,visibility,auto,glitch">
+<settings>
+<numeric key="repetitionRate" value="7" minimum="0.05" maximum="10.0" label="Repetition Rate" valueKind="hertz" />
+<numeric key="effectPower" value="0.75" minimum="0" maximum="1" label="Effect Power" />
+<numeric key="randomSeed" value="0" minimum="0" maximum="10" label="Random Seed" />
+<choice key="basisPattern" value="0" label="Basis Pattern">
+<option label="Time Based" value="0" />
+<option label="Placement" value="1" />
+</choice>
+</settings>
+<behavior language="javascript"><![CDATA[
+function noiseTrio(x, y, seed) {
+    return [
+        motioncraftScript.simplexNoise(x, y, seed),
+        motioncraftScript.simplexNoise(x * 2, y * 2, seed + 7468.329),
+        motioncraftScript.simplexNoise(x * 4, y * 4, seed + 3668.789)
+    ];
+}
+function evaluateFrame(frame, layer, settings) {
+    var samples;
+    if (settings.basisPattern == 0) {
+        var moment = settings.repetitionRate * 0.25;
+        samples = [
+            motioncraftScript.simplexNoise(moment, 0, settings.randomSeed),
+            motioncraftScript.simplexNoise(0, moment * 2, settings.randomSeed),
+            motioncraftScript.simplexNoise(moment * 4 + 234.34, moment * 4 + 547.931, settings.randomSeed)
+        ];
+    } else {
+        var px = layer.transform.location.x * settings.repetitionRate / 500.0;
+        var py = layer.transform.location.y * settings.repetitionRate / 500.0;
+        samples = noiseTrio(px, py, settings.randomSeed);
+    }
+    var depth = settings.effectPower * 0.5;
+    var base = 1.0 - depth;
+    layer.alpha *= (base + depth * samples[0] * 0.5)
+                 * (base + depth * samples[1])
+                 * (base + depth * samples[2]);
+    return layer;
+}
+]]></behavior>
+</effectDefinition>

@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.path-travel-linked" title="Path Travel Linked" summary="Moves the layer along its parent path, rotating automatically or holding its own angle." family="motion" keywords="transform,kinetic,path,linked">
+    <settings>
+        <numeric key="completion" value="0.0" minimum="0.0" maximum="1.0" valueKind="percentage" increment="0.001" label="Completion" />
+        <numeric key="facing" value="0.0" minimum="-1800.0" maximum="1800.0" label="Facing" valueKind="degrees" increment="1" />
+        <toggle key="automaticRotation" value="true" label="Automatic Rotation" />
+        <numeric key="insetOrOutset" value="0.0" minimum="-500.0" maximum="500.0" increment="1" label="Inset or Outset" />
+        <vector2 key="shiftAmount" value="0.0,0.0" label="Shift Amount" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+
+  const outlineOf = (points) => {
+    if (!points || points.length < 2) return null;
+    const lengths = [0];
+    let total = 0;
+    for (let index = 1; index < points.length; index++) {
+      total += Math.hypot(points[index][0] - points[index - 1][0],
+        points[index][1] - points[index - 1][1]);
+      lengths.push(total);
+    }
+    return total > 0 ? { points, lengths, total } : null;
+  };
+  const sampleOutline = (outline, share) => {
+    const target = Math.max(0, Math.min(1, share)) * outline.total;
+    let index = 1;
+    while (index < outline.lengths.length - 1
+        && outline.lengths[index] < target) index++;
+    const span = outline.lengths[index] - outline.lengths[index - 1]
+      || 1;
+    const mix = (target - outline.lengths[index - 1]) / span;
+    const before = outline.points[index - 1];
+    const after = outline.points[index];
+    return {
+      x: before[0] + (after[0] - before[0]) * mix,
+      y: before[1] + (after[1] - before[1]) * mix,
+      heading: Math.atan2(after[1] - before[1],
+        after[0] - before[0]) * 180 / Math.PI,
+    };
+  };
+
+  const geometry = layer.geometry || {};
+  const outline = outlineOf(geometry.parentOutline || geometry.outline);
+  if (!outline) return layer;
+  const spot = sampleOutline(outline, settings.completion);
+  const place = layer.transform.location;
+  const base = geometry.parentLocation || place;
+  const turn = spot.heading * Math.PI / 180;
+  const inset = settings.insetOrOutset || 0;
+  place.x = base.x + spot.x - Math.sin(turn) * inset
+    + settings.shiftAmount.x;
+  place.y = base.y + spot.y + Math.cos(turn) * inset
+    + settings.shiftAmount.y;
+  const autoTurn = settings.automaticRotation;
+  layer.transform.angle = (autoTurn ? spot.heading : 0)
+    + settings.facing;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

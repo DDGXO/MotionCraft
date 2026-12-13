@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.polar-wrap" title="Polar Wrap" summary="Remaps angle and distance from the middle so content wraps around a centre point." family="warp" keywords="distort">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <numeric key="trimAmount" value="2.0" minimum="0.0" maximum="999.0" label="Trim Amount" increment="1" />
+        <numeric key="edgeSoftness" value="0.0" minimum="0.0" maximum="999.0" label="Edge Softness" increment="1" />
+        <numeric key="sizeFactor" value="1" minimum="0.01" maximum="8.0" increment="0.01" label="Size Factor" />
+        <numeric key="radialReach" value="0" minimum="-10" maximum="100" increment="0.01" label="Radial Reach" />
+        <numeric key="horizontalSize" value="1" minimum="0" maximum="10" increment="0.01" label="Horizontal Size" />
+        <toggle key="matchRatioValue" label="Match Ratio Value" value="false" />
+        <toggle key="reflection" label="Reflection" value="false" />
+        <range key="repeatCount" value="1.0" minimum="1" maximum="16.0" increment="1" label="Repeat Count" />
+        <vector2 key="placement" value="0.0,0.0" label="Placement" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+        vec4 sampleStrip(float headingShare, float radiusShare) {
+            float inset = 0.5 / layerSizePixels.x;
+            vec2 point = vec2(headingShare * (1.0 - inset) + inset,
+                radiusShare);
+            vec2 at = (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+            return sampleTexture(sourceLayer.image, at);
+        }
+        float rampOrOne(float from, float to, float value) {
+            return from == to ? 1.0 : smoothstep(from, to, value);
+        }
+        void main() {
+            vec2 spoke = layerUv - vec2(0.5);
+            if (!matchRatioValue) {
+                spoke.x *= layerSizePixels.x / layerSizePixels.y;
+            }
+            spoke = spoke / sizeFactor
+                + placement * vec2(-0.001, 0.001);
+            float radiusShare = (length(spoke) * 2.0 - radialReach)
+                / max(horizontalSize, 0.0000001);
+            float heading = atan(spoke.y, spoke.x)
+                + tiltAngle * 0.0174533;
+            float headingShare = mod(heading / 6.28318 + 0.5, 1.0);
+            headingShare = mod(headingShare * repeatCount, 1.0);
+            if (reflection) {
+                headingShare = abs(headingShare * 2.0 - 1.0);
+            }
+            float cut = 1.0 - trimAmount / layerSizePixels.x;
+            float soft = 1.0 - edgeSoftness / layerSizePixels.x;
+            headingShare = (headingShare - 0.5) * soft + 0.5;
+            float softWidth = 1.0 - soft;
+            vec2 weight = vec2(rampOrOne(0.0, softWidth, headingShare),
+                rampOrOne(1.0, 1.0 - softWidth, headingShare));
+            headingShare = (headingShare - 0.5) * cut + 0.5;
+            float seamStep = cut * soft;
+            if (edgeSoftness >= 0.0 && weight.x + weight.y > 0.0) {
+                vec4 rightSide = sampleStrip(headingShare + seamStep,
+                    radiusShare);
+                vec4 middle = mix(
+                    sampleStrip(headingShare - seamStep, radiusShare),
+                    sampleStrip(headingShare, radiusShare), weight.y);
+                gl_FragColor = mix(rightSide, middle, weight.x);
+            } else {
+                gl_FragColor = sampleStrip(headingShare, radiusShare);
+            }
+        }
+]]></program>
+</effectDefinition>

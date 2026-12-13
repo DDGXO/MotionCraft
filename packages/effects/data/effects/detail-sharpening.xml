@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.detail-sharpening" title="Detail Sharpening" summary="Sharpens detail by contrasting each centre pixel against its four neighbours." family="tone" keywords="blur">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<numeric key="effectPower" value="1." minimum="0." maximum="20." increment="0.01" label="Effect Power" />
+<numeric key="radialReach" value="1." minimum="1." maximum="10." increment="0.1" label="Radial Reach" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+  vec2 stepUv = radialReach / textureSizeOf(sourceLayer.dimensions);
+  vec4 centre = sampleTexture(sourceLayer.image, screenUv);
+  vec4 cross = sampleTexture(sourceLayer.image, screenUv + vec2(stepUv.x, 0.0))
+             + sampleTexture(sourceLayer.image, screenUv - vec2(stepUv.x, 0.0))
+             + sampleTexture(sourceLayer.image, screenUv + vec2(0.0, stepUv.y))
+             + sampleTexture(sourceLayer.image, screenUv - vec2(0.0, stepUv.y));
+  gl_FragColor = centre + (centre * 4.0 - cross) * effectPower;
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.soft-gaussian-blur" title="Soft Gaussian Blur" summary="Bell-shaped weights applied across then down on a downscaled copy." family="soft-focus" keywords="blur" allowsOverdraw="true" maximumOverdraw="0.1">
+<settings>
+<numeric key="effectPower" value="0.15" minimum="0.0" maximum="2.0" label="Effect Power" increment="0.005" />
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="downsampledLayer" sourceKind="passBuffer" downscaleFactor="2" />
+<media key="horizontalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+<media key="verticalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+</settings>
+<renderPasses><renderPass writesTo="downsampledLayer" /><renderPass writesTo="horizontalBlurBuffer" /><renderPass writesTo="verticalBlurBuffer" /><renderPass /></renderPasses>
+<behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  layer.programVariants = settings.effectPower > 0.0001 ? [0] : [];
+  return layer;
+}
+]]></behavior>
+<program programKind="fragment" precisionLevel="high" variant="0"><![CDATA[
+// Direct bell weights: each integer offset gets exp(-d*d/(2 sigma*sigma)).
+vec4 bellSweep(sampler2D tex, vec2 uv, vec2 texelStep, float radiusPx) {
+  float sigma = max(radiusPx / 2.14596602, 1e-5);
+  vec4 acc = vec4(0.0);
+  float weightTotal = 0.0;
+  int limit = int(ceil(radiusPx));
+  for (int d = -limit; d <= limit; d++) {
+    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
+    acc += sampleTexture(tex, uv + texelStep * float(d)) * w;
+    weightTotal += w;
+  }
+  return acc / weightTotal;
+}
+void main() {
+  float radiusPx = effectPower * 0.0475 * length(previewSizePixels);
+  if (passNumber == 0 || effectPower <= 0.0) {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv.st);
+  } else if (passNumber == 1) {
+    gl_FragColor = bellSweep(downsampledLayer.image, screenUv.st,
+                             vec2(1.0 / downsampledLayer.dimensions.x, 0.0), radiusPx);
+  } else if (passNumber == 2) {
+    gl_FragColor = bellSweep(horizontalBlurBuffer.image, screenUv.st,
+                             vec2(0.0, 1.0 / horizontalBlurBuffer.dimensions.y), radiusPx);
+  } else {
+    gl_FragColor = sampleTexture(verticalBlurBuffer.image, screenUv.st);
+  }
+}
+]]></program>
+</effectDefinition>

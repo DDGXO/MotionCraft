@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<effectDefinition identifier="motioncraft.effect.curve-bend" title="Curve Bend" summary="Curls the layer around an imaginary cylinder starting at a set point from a chosen edge." family="warp" keywords="distort,fun,linked">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <choice key="originEdge" value="3" label="Origin Edge">
+            <option label="Left Side" value="0" />
+            <option label="Right Side" value="1" />
+            <option label="Top Side" value="2" />
+            <option label="Bottom Side" value="3" />
+        </choice>
+        <numeric key="tiltAngle" value="0" minimum="-180" maximum="180" label="Tilt Angle" valueKind="degrees" increment="0.1" />
+        <numeric key="startingPoint" value="0" minimum="0" maximum="1" label="Starting Point" increment="0.01" valueKind="percentage" />
+        <choice key="beforeStarting" value="0" label="Before Starting">
+            <option label="Freeze Motion" value="0" />
+            <option label="Bend Toward the Same Side" value="1" />
+            <option label="Bend Toward the Opposite Side" value="2" />
+        </choice>
+        <numeric key="headTuning" value="0.75" minimum="0" maximum="1" label="Head Tuning" increment="0.01" valueKind="percentage" />
+        <numeric key="tailTuning" value="0.25" minimum="0" maximum="1" label="Tail Tuning" increment="0.01" valueKind="percentage" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        vec2 flattenCurl(vec2 offset, float bend, bool upright) {
+            if (abs(bend) < 0.001) return offset;
+            vec2 work = upright ? offset : offset.yx;
+            float radius = 0.5 / bend;
+            float facing = sign(bend);
+            work.x -= radius;
+            float depth = facing * (abs(radius) - sqrt(dot(work, work)));
+            float travel = radius * atan(facing * work.y, -facing * work.x);
+            vec2 flat = vec2(depth, travel);
+            return upright ? flat : flat.yx;
+        }
+        void main() {
+            float start = startingPoint * 0.99;
+            int edge = originEdge;
+            bool upright = edge >= 2;
+            vec2 anchor = edge == 0 ? vec2(start, 0.5)
+                : edge == 1 ? vec2(1.0 - start, 0.5)
+                : edge == 2 ? vec2(0.5, 1.0 - start)
+                : vec2(0.5, start);
+            vec2 farSide = edge == 0 ? vec2(1.0, 0.5)
+                : edge == 1 ? vec2(0.0, 0.5)
+                : edge == 2 ? vec2(0.5, 0.0)
+                : vec2(0.5, 1.0);
+            vec2 nearSide = edge == 0 ? vec2(0.0, 0.5)
+                : edge == 1 ? vec2(1.0, 0.5)
+                : edge == 2 ? vec2(0.5, 1.0)
+                : vec2(0.5, 0.0);
+            float amount = (edge == 1 || edge == 3) ? -tiltAngle : tiltAngle;
+            vec2 span = farSide - anchor;
+            if (dot(span, layerUv - anchor) < 0.0) {
+                if (beforeStarting == 0 || start <= 0.0) {
+                    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+                    return;
+                }
+                if (start < tailTuning) amount *= start / tailTuning;
+                span = nearSide - anchor;
+                if (beforeStarting == 2) amount = -amount;
+            } else {
+                float headAt = headTuning * 0.99;
+                if (start >= headAt) {
+                    amount *= 1.0 - (start - headAt) / (0.99 - headAt);
+                }
+            }
+            float bend = radians(amount) * 0.5 / length(span);
+            float aspect = upright
+                ? layerSizePixels.x / layerSizePixels.y
+                : layerSizePixels.y / layerSizePixels.x;
+            vec2 stretch = upright ? vec2(aspect, 1.0) : vec2(1.0, aspect);
+            vec2 bent = flattenCurl((layerUv - anchor) * stretch, bend,
+                upright) / stretch + anchor;
+            vec2 at = (vec4(bent, 0.0, 1.0) * layerToScreenMatrix).xy;
+            vec2 inside = step(vec2(0.0), at) * step(at, vec2(1.0));
+            gl_FragColor = sampleTexture(sourceLayer.image, at)
+                * inside.x * inside.y;
+        }
+]]></program>
+</effectDefinition>

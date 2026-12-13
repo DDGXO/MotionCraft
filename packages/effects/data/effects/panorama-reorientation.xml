@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<effectDefinition identifier="motioncraft.effect.panorama-reorientation" title="Panorama Reorientation" summary="Re-aims a full sphere panorama so another part of the scene faces forward." family="warp" keywords="panorama,3d,warp" allowsOverdraw="false">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <rotation key="facing" label="Facing" />
+        <vector3 key="turnAngle" label="Turn Angle" valueKind="rotationAngles" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+    vec3 swingAround(vec3 direction, vec3 axis, float turn) {
+      float halfTurn = turn * 0.5;
+      vec3 swing = axis * sin(halfTurn);
+      vec3 crossed = cross(swing, direction)
+        + cos(halfTurn) * direction;
+      return direction + 2.0 * cross(swing, crossed);
+    }
+    vec3 orientDirection(vec3 direction) {
+      vec3 turned = (vec4(direction, 0.0) * facing).xyz;
+      vec3 angles = turnAngle * 0.0174533;
+      turned = swingAround(turned, vec3(0.0, 0.0, 1.0), -angles.z);
+      turned = swingAround(turned, vec3(1.0, 0.0, 0.0), -angles.x);
+      turned = swingAround(turned, vec3(0.0, 1.0, 0.0), -angles.y);
+      return turned;
+    }
+    vec4 sampleLayerPoint(vec2 point) {
+      vec2 at = (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+      return sampleTexture(sourceLayer.image, at);
+    }
+
+    void main() {
+      float longitude = layerUv.x * 6.283185307179586;
+      float height = layerUv.y * 2.0 - 1.0;
+      float ring = sqrt(max(0.0, 1.0 - height * height));
+      vec3 direction = vec3(cos(longitude) * ring,
+        sin(longitude) * ring, height);
+      vec3 turned = orientDirection(direction);
+      vec2 source = vec2(
+        fract(atan(turned.y, turned.x) / 6.283185307179586),
+        0.5 + turned.z * 0.5);
+      vec2 inside = step(vec2(0.0), layerUv) * step(layerUv, vec2(1.0));
+      gl_FragColor = sampleLayerPoint(source) * inside.x * inside.y;
+    }
+]]></program>
+</effectDefinition>

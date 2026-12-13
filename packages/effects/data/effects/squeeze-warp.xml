@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.squeeze-warp" title="Squeeze Warp" summary="One axis compresses while the axis across it stretches in compensation." family="warp" keywords="distort,fun">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<numeric key="effectPower" value="0.0" minimum="-2" maximum="2" label="Effect Power" increment="0.01" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+  vec2 centred = layerUv * 2.0 - vec2(1.0);
+  float amount = effectPower * 0.5;
+  vec2 falloff = vec2(1.0) - centred.yx * centred.yx;
+  vec2 divisors = clamp(
+    vec2(1.0) + falloff * vec2(-amount, amount), vec2(0.0), vec2(2.0));
+  vec2 warped = centred / divisors * 0.5 + vec2(0.5);
+  vec2 at = (vec4(warped, 0.0, 1.0) * layerToScreenMatrix).xy;
+  gl_FragColor = sampleTexture(sourceLayer.image, at);
+}
+]]></program>
+</effectDefinition>

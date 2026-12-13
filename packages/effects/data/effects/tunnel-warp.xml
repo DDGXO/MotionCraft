@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.tunnel-warp" title="Tunnel Warp" summary="Wraps the picture into a circular tunnel wall fading toward the middle through fog." family="warp" keywords="3d,lighting" allowsOverdraw="true" maximumOverdraw="0.2">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+    <color key="fogColour" value="#000000" label="Fog Colour" />
+    <numeric key="fogAmount" value="1.0" minimum="0.0" maximum="2.0" label="Fog Amount" />
+    <numeric key="depthAmount" value="0.3" minimum="0.01" maximum="10.0" label="Depth Amount" increment="0.001" />
+    <numeric key="twirlAmount" value="0.0" minimum="-3600" maximum="3600" label="Twirl Amount" increment="0.1" valueKind="degrees" />
+    <numeric key="edgeWrapping" value="2.0" minimum="1.0" maximum="8.0" label="Edge Wrapping" increment="0.01" />
+    <numeric key="trimAmount" value=".995" minimum="0.01" maximum="2.0" label="Trim Amount" increment="0.001" />
+    <toggle key="reflection" value="true" label="Reflection" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+  vec2 fromCentre = layerUv - 0.5;
+  float radius = length(fromCentre);
+  if (radius > 0.5) { gl_FragColor = vec4(0.0); return; }
+  float angle = atan(fromCentre.x, fromCentre.y)
+              + twirlAmount * 0.0174533 * radius;
+  vec2 wallUv = vec2(depthAmount / max(radius, 0.0001) + cycleOffset,
+                     angle * edgeWrapping / 6.2831853);
+  wallUv = reflection ? abs(mod(wallUv, 2.0) - 1.0) : mod(wallUv, 1.0);
+  vec2 source = (wallUv - 0.5) * trimAmount + 0.5;
+  vec4 wall = sampleTexture(sourceLayer.image,
+    (vec4(source, 0.0, 1.0) * layerToScreenMatrix).xy);
+  float fog = clamp((1.0 - radius * 2.0) * fogAmount, 0.0, 1.0);
+  gl_FragColor = mix(wall, fogColour, fog);
+}
+]]></program>
+</effectDefinition>

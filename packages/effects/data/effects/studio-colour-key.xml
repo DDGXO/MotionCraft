@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.studio-colour-key" title="Studio Colour Key" summary="Keys out or keeps up to four colours at once, each with cutoff, softness, and brightness sensitivity." keywords="key,masking,mask,compositing,greenScreen" family="cutout">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <toggle key="colourSlot1" value="true" label="Colour Slot 1" activates="colourSlot1Method" />
+        <choice key="colourSlot1Method" value="0" initiallyEnabled="false">
+            <option label="Remove Matching Colour" value="0" activates="chosenColour,cutoffLevel,edgeSoftness,brightnessSensitivity" />
+            <option label="Keep Matching Colour" value="1" activates="chosenColour,cutoffLevel,edgeSoftness,brightnessSensitivity" />
+        </choice>
+        <color key="chosenColour" value="#00FF00" label="Chosen Colour" initiallyEnabled="false" />
+        <numeric key="cutoffLevel" value="0.10" minimum="0.0" maximum="1.0" increment="0.001" label="Cutoff Level" initiallyEnabled="false" />
+        <numeric key="edgeSoftness" value="0.05" minimum="0.0" maximum="0.75" increment="0.001" label="Edge Softness" initiallyEnabled="false" />
+        <numeric key="brightnessSensitivity" value="0.25" minimum="0.01" maximum="2." increment="0.001" label="Brightness Sensitivity" initiallyEnabled="false" />
+        <toggle key="colourSlot2" value="true" label="Colour Slot 2" activates="colourSlot2Method" />
+        <choice key="colourSlot2Method" value="0" initiallyEnabled="false">
+            <option label="Remove Matching Colour" value="0" activates="chosenColour2,cutoffLevel2,edgeSoftness2,brightnessSensitivity2" />
+            <option label="Keep Matching Colour" value="1" activates="chosenColour2,cutoffLevel2,edgeSoftness2,brightnessSensitivity2" />
+        </choice>
+        <color key="chosenColour2" value="#00FF00" label="Chosen Colour" initiallyEnabled="false" />
+        <numeric key="cutoffLevel2" value="0.10" minimum="0.0" maximum="1.0" increment="0.001" label="Cutoff Level" initiallyEnabled="false" />
+        <numeric key="edgeSoftness2" value="0.05" minimum="0.0" maximum="0.75" increment="0.001" label="Edge Softness" initiallyEnabled="false" />
+        <numeric key="brightnessSensitivity2" value="0.25" minimum="0.01" maximum="2." increment="0.001" label="Brightness Sensitivity" initiallyEnabled="false" />
+        <toggle key="colourSlot3" value="false" label="Colour Slot 3" activates="colourSlot3Method" />
+        <choice key="colourSlot3Method" value="0" initiallyEnabled="false">
+            <option label="Remove Matching Colour" value="0" activates="chosenColour3,cutoffLevel3,edgeSoftness3,brightnessSensitivity3" />
+            <option label="Keep Matching Colour" value="1" activates="chosenColour3,cutoffLevel3,edgeSoftness3,brightnessSensitivity3" />
+        </choice>
+        <color key="chosenColour3" value="#00FF00" label="Chosen Colour" initiallyEnabled="false" />
+        <numeric key="cutoffLevel3" value="0.10" minimum="0.0" maximum="1.0" increment="0.001" label="Cutoff Level" initiallyEnabled="false" />
+        <numeric key="edgeSoftness3" value="0.05" minimum="0.0" maximum="0.75" increment="0.001" label="Edge Softness" initiallyEnabled="false" />
+        <numeric key="brightnessSensitivity3" value="0.25" minimum="0.01" maximum="2." increment="0.001" label="Brightness Sensitivity" initiallyEnabled="false" />
+        <toggle key="colourSlot4" value="false" label="Colour Slot 4" activates="colourSlot4Method" />
+        <choice key="colourSlot4Method" value="0" initiallyEnabled="false">
+            <option label="Remove Matching Colour" value="0" activates="chosenColour4,cutoffLevel4,edgeSoftness4,brightnessSensitivity4" />
+            <option label="Keep Matching Colour" value="1" activates="chosenColour4,cutoffLevel4,edgeSoftness4,brightnessSensitivity4" />
+        </choice>
+        <color key="chosenColour4" value="#00FF00" label="Chosen Colour" initiallyEnabled="false" />
+        <numeric key="cutoffLevel4" value="0.10" minimum="0.0" maximum="1.0" increment="0.001" label="Cutoff Level" initiallyEnabled="false" />
+        <numeric key="edgeSoftness4" value="0.05" minimum="0.0" maximum="0.75" increment="0.001" label="Edge Softness" initiallyEnabled="false" />
+        <numeric key="brightnessSensitivity4" value="0.25" minimum="0.01" maximum="2." increment="0.001" label="Brightness Sensitivity" initiallyEnabled="false" />
+        <toggle key="displayMask" value="false" label="Display Mask" />
+    </settings>
+    <renderPasses>
+        <renderPass />
+    </renderPasses>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var picking = frame.selected && frame.editMode == "eyedropper-drag";
+    layer.programVariants = picking ? [1] : [0];
+    return layer;
+}
+]]></behavior>
+    <program programKind="fragment" variant="1"><![CDATA[
+void main() {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+}
+]]></program>
+    <program programKind="fragment" variant="0"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+vec3 slotVote(int mode, vec4 slotColour, float reach, float softness,
+              float lumaWeight, vec3 pixelParts) {
+    if (mode == 2) return vec3(0.0);
+    vec3 gap = splitColour(slotColour.rgb) - pixelParts;
+    float separation = sqrt(lumaWeight * lumaWeight * gap.x * gap.x + dot(gap.yz, gap.yz));
+    float closeness = 1.0 - ramp(reach - max(softness, 0.00001), reach, separation);
+    return mode == 0 ? vec3(closeness, 0.0, 1.0) : vec3(0.0, closeness, 0.0);
+}
+void main() {
+    vec4 source = sampleTexture(sourceLayer.image, screenUv);
+    vec3 pixelParts = splitColour(source.rgb);
+    vec3 votes = vec3(0.0);
+    votes += slotVote(colourSlot1 ? colourSlot1Method : 2, chosenColour,
+                      cutoffLevel, edgeSoftness, brightnessSensitivity, pixelParts);
+    votes += slotVote(colourSlot2 ? colourSlot2Method : 2, chosenColour2,
+                      cutoffLevel2, edgeSoftness2, brightnessSensitivity2, pixelParts);
+    votes += slotVote(colourSlot3 ? colourSlot3Method : 2, chosenColour3,
+                      cutoffLevel3, edgeSoftness3, brightnessSensitivity3, pixelParts);
+    votes += slotVote(colourSlot4 ? colourSlot4Method : 2, chosenColour4,
+                      cutoffLevel4, edgeSoftness4, brightnessSensitivity4, pixelParts);
+    float keep = clamp(step(0.5, votes.z) - clamp(votes.x, 0.0, 1.0)
+                       + clamp(votes.y, 0.0, 1.0), 0.0, 1.0);
+    vec2 inset = 0.5 / textureSizeOf(sourceLayer.dimensions);
+    if (any(lessThanEqual(layerUv, inset))
+        || any(greaterThanEqual(layerUv, vec2(1.0) - inset))) {
+        keep = 0.0;
+    }
+    gl_FragColor = displayMask ? vec4(keep, 0.0, 0.0, 1.0) * source.a
+                               : vec4(source.rgb * keep, keep * source.a);
+}
+]]></program>
+</effectDefinition>

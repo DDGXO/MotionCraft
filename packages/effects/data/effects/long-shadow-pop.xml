@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.long-shadow-pop" title="Long Shadow Pop" summary="Extrudes a long flat shadow from the layer shape toward the chosen angle, with fading." family="glow-shadow" keywords="colour,pop" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="dimensions" value="0.15" minimum="0.0" maximum="1.0" increment="0.001" label="Dimensions" />
+        <numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <color key="chosenColour" value="#000000" label="Chosen Colour" />
+        <numeric key="opacity" value="0.1" minimum="0" maximum="1" increment="0.001" label="Opacity" valueKind="percentage" />
+        <numeric key="solidFillAmount" value="1" minimum="0" maximum="1" increment="0.001" label="Solid Fill Amount" valueKind="percentage" />
+        <numeric key="filledOutput" value="1.0" minimum="0.0" maximum="1.0" label="Filled Output" valueKind="percentage" increment="0.001" />
+        <numeric key="fadeAmount" value="0" minimum="0" maximum="1" increment="0.001" label="Fade Amount" valueKind="percentage" />
+        <choice key="fadeMethod" value="0" label="Fade Method">
+            <option label="Exact Match" value="0" />
+            <option label="Tilt Angle" value="1" />
+            <option label="Horizontal Axis" value="2" />
+            <option label="Vertical Axis" value="3" />
+        </choice>
+    </settings>
+    <program programKind="fragment"><![CDATA[
+float fadeDistance(vec2 offset, vec2 direction, int nearest, int count) {
+    if (fadeMethod == 1) return clamp(dot(offset, direction) / dot(direction, direction), 0.0, 1.0);
+    if (fadeMethod == 2) return abs(offset.x) / abs(direction.x);
+    if (fadeMethod == 3) return abs(offset.y) / abs(direction.y);
+    return float(nearest) / float(count);
+}
+
+void main() {
+    vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+    float angle = tiltAngle * 0.0174533;
+    vec2 direction = dimensions * vec2(cos(angle), -sin(angle));
+    if (screenSizePixels.y > screenSizePixels.x) direction.y *= screenSizePixels.x / screenSizePixels.y;
+    else direction.x *= screenSizePixels.y / screenSizePixels.x;
+    int count = int(clamp(length(direction / texel), 1.01, 500.01));
+    float strongest = 0.0;
+    float clearShare = 1.0;
+    int nearest = count;
+    int i = 1;
+    while (i < count) {
+        vec2 point = screenUv.st - direction * (float(i) / float(count - 1));
+        vec2 insidePair = step(vec2(0.0), point) * step(point, vec2(1.0));
+        float a = sampleTexture(sourceLayer.image, point).a * insidePair.x * insidePair.y;
+        strongest = max(strongest, a);
+        if (a > 0.5 && nearest == count) nearest = i;
+        clearShare *= 1.0 - a * solidFillAmount * 0.25;
+        i++;
+    }
+    float shadowAlpha = mix(1.0 - clearShare, strongest, solidFillAmount);
+    float dist = fadeDistance(screenUv - layerCenterUv, direction, nearest, count);
+    vec4 fill = sampleTexture(sourceLayer.image, screenUv.st);
+    vec4 shadow = chosenColour * (opacity * (1.0 - dist * fadeAmount) * shadowAlpha);
+    gl_FragColor = mix(shadow, fill, fill.a * filledOutput);
+}
+]]></program>
+</effectDefinition>

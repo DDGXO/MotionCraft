@@ -1,0 +1,144 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.warping-blur" title="Warping Blur" summary="Turbulent field drives a straight segment gather, so edges melt along the field." family="soft-focus" keywords="distort,fractal,glitch,blur">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="depthShift" label="Depth Shift" />
+    <vector2 key="shiftAmount" label="Shift Amount" />
+    <numeric key="effectPower" value="0.25" minimum="0.0" maximum="2.5" label="Effect Power" increment="0.001" />
+    <numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+    <choice key="heading" value="4">
+      <option label="Phi" value="5" activates="limitSamplingAxis" />
+      <option label="Red Channel" value="3" activates="limitSamplingAxis" />
+      <option label="Phi Radius" value="4" />
+      <option label="Horizontal Value" value="0" activates="limitSamplingAxis" />
+      <option label="Vertical Value" value="1" activates="limitSamplingAxis" />
+      <option label="Both Axes" value="2" />
+    </choice>
+    <numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+    <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    <toggle key="limitSamplingAxis" value="true" label="Limit Sampling Axis" initiallyEnabled="false" />
+    <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+    <range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+    <numeric key="biasLevel" value="0.0" minimum="-1" maximum="1" label="Bias Level" increment="0.001" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+// Own turbulent field: trilinear value noise over a hashed lattice,
+// stacked in octaves. The displacement direction then drives a
+// straight segment gather, so edges melt along the field.
+float latticeHash(vec3 cell) {
+  float n = dot(cell, vec3(127.1, 311.7, 74.7));
+  return fract(sin(n) * 43758.5453) * 2.0 - 1.0;
+}
+float valueNoise(vec3 point) {
+  vec3 cell = floor(point);
+  vec3 fracPart = point - cell;
+  vec3 blend = fracPart * fracPart * (3.0 - 2.0 * fracPart);
+  float c000 = latticeHash(cell);
+  float c100 = latticeHash(cell + vec3(1.0, 0.0, 0.0));
+  float c010 = latticeHash(cell + vec3(0.0, 1.0, 0.0));
+  float c110 = latticeHash(cell + vec3(1.0, 1.0, 0.0));
+  float c001 = latticeHash(cell + vec3(0.0, 0.0, 1.0));
+  float c101 = latticeHash(cell + vec3(1.0, 0.0, 1.0));
+  float c011 = latticeHash(cell + vec3(0.0, 1.0, 1.0));
+  float c111 = latticeHash(cell + vec3(1.0, 1.0, 1.0));
+  return mix(mix(mix(c000, c100, blend.x), mix(c010, c110, blend.x), blend.y),
+             mix(mix(c001, c101, blend.x), mix(c011, c111, blend.x), blend.y),
+             blend.z);
+}
+float turbulence(vec2 p, vec2 parallax, float time) {
+  float total = 0.0;
+  float amplitude = 0.5;
+  vec2 cursor = p;
+  for (int octave = 0; octave < 9; octave++) {
+    if (octave >= int(detailLayers)) break;
+    total += amplitude * abs(valueNoise(vec3(cursor, time)));
+    cursor = cursor * 2.0 + parallax;
+    amplitude *= 0.5;
+  }
+  return total;
+}
+float fieldOffset(vec2 p, vec2 parallax, float time) {
+  return (turbulence(p, parallax, time) + biasLevel - 0.25) * effectPower * 2.0;
+}
+vec2 spinOrigin(vec2 p, float angle) {
+  float c = cos(angle); float s = sin(angle);
+  return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+void main() {
+  float ratio = screenCoordinates ? screenSizePixels.x / screenSizePixels.y
+                                  : layerSizePixels.x / layerSizePixels.y;
+  vec2 p = screenCoordinates ? screenUv : layerUv;
+  p.x *= ratio;
+  vec2 centre = vec2(ratio, 1.0) * 0.5;
+  p += shiftAmount * vec2(-1.0, 1.0) / 500.0;
+  vec2 parallax = depthShift * vec2(-1.0, 1.0) / 100.0;
+  vec2 scaleValue = vec2(sizeFactor * elongation.y, sizeFactor * elongation.x);
+  if (screenCoordinates) scaleValue = scaleValue.yx;
+  vec2 probe = p - centre;
+  if (limitSamplingAxis) {
+    if (heading == 0) probe = vec2(0.0, p.y - centre.y);
+    else if (heading == 1) probe = vec2(p.x - centre.x, 0.0);
+    else if (heading == 5) probe = vec2(0.0, length(p - centre));
+    else if (heading != 2 && heading != 4)
+      probe = vec2(abs(atan(p.x - centre.x, p.y - centre.y) / 6.28318) * 2.0, 0.0);
+  }
+  float primary = fieldOffset((probe - 0.5) / scaleValue + 0.5, parallax,
+                              patternEvolution + 7391.935 * randomSeed);
+  vec2 originUv = screenCoordinates ? screenUv : layerUv;
+  vec2 target = originUv;
+  if (heading == 0) {
+    target.x += primary;
+  } else if (heading == 1) {
+    target.y += primary;
+  } else if (heading == 2 || heading == 4) {
+    float second = fieldOffset(probe / scaleValue + 0.5, parallax,
+                               patternEvolution + 3937.7249 * (randomSeed + 6.3379));
+    if (heading == 2) {
+      target += vec2(primary, second);
+    } else {
+      target += normalize(target - 0.5) * primary;
+      target = spinOrigin(target, second);
+    }
+  } else if (heading == 5) {
+    target = spinOrigin(target, primary);
+  } else {
+    target += normalize(target - 0.5) * primary;
+  }
+  vec2 shift = target - originUv;
+  vec2 texel = 1.0 / screenSizePixels;
+  float spanPixels = length(shift / texel);
+  int taps = int(clamp(spanPixels, 1.01, 100.01));
+  vec2 span = normalize(shift) * texel * spanPixels;
+  span *= screenSizePixels.y > screenSizePixels.x
+    ? vec2(screenSizePixels.x / screenSizePixels.y, 1.0)
+    : vec2(1.0, screenSizePixels.y / screenSizePixels.x);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = float(i) / float(max(taps - 1, 1));
+    vec2 at = originUv + span * u;
+    if (!screenCoordinates) at = layerPointToScreen(at);
+    acc += sampleTexture(sourceLayer.image, at);
+  }
+  gl_FragColor = acc / float(taps);
+}
+]]></program>
+</effectDefinition>

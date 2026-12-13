@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.block-dissolve-reveal" title="Block Dissolve Reveal" summary="Breaks the layer into blocks that fade in a seeded random order, stretchable separately on each axis." keywords="block,opacity,visibility,random" family="cutout">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.75" minimum="0.0" maximum="1.0" increment="0.005" label="Effect Power" />
+        <numeric key="dimensions" value="10" minimum="1" maximum="500" increment="1" label="Dimensions" />
+        <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+        <numeric key="fadeAmount" value="0" minimum="0" maximum="0.5" increment="0.01" label="Fade Amount" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float cellRoll(vec2 cell) {
+    float phase = mod(dot(cell, vec2(719.310, 178.233)), 3.14);
+    float rolled = sin(phase) * 33758.5453;
+    return rolled - floor(rolled);
+}
+vec2 cellGrid(vec2 shift, float cellSize) {
+    vec2 flipped = vec2(screenUv.x, 1.0 - screenUv.y);
+    vec2 grid = floor(flipped * screenSizePixels - layerCenterPixels) / layerSizePixels;
+    grid.x *= layerSizePixels.x / layerSizePixels.y;
+    grid = (grid - shift / 1000.0) * (min(layerSizePixels.x, layerSizePixels.y) / cellSize);
+    return grid;
+}
+float dissolveKeep(float roll, float power, float fade) {
+    float softness = max(fade, 0.00001);
+    float pivot = 0.5 + (power - 0.5) * (1.0 + 2.0 * softness);
+    float t = clamp((roll - (pivot - softness)) / (2.0 * softness), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    vec4 source = sampleTexture(sourceLayer.image, screenUv);
+    vec2 grid = cellGrid(shiftAmount, dimensions) / elongation;
+    float seedScale = 2.7 + mod(randomSeed * 3197.3791, 2.8);
+    float roll = cellRoll(floor(grid) * seedScale);
+    gl_FragColor = source * dissolveKeep(roll, effectPower, fadeAmount);
+}
+]]></program>
+</effectDefinition>

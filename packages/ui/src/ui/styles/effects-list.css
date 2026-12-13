@@ -1,0 +1,30 @@
+.mc-fx-list {
+    display: flex; flex-direction: column; gap: 8px;
+}
+.mc-fx-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: #1c1c1c;
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+}
+.mc-fx-name {
+    color: #fff;
+    font-size: 13px; font-weight: 600;
+}
+.mc-fx-del {
+    padding: 4px;
+    background: transparent; border: 0;
+    cursor: pointer;
+}
+.mc-fx-del img {
+    width: 16px; height: 16px;
+    filter: brightness(0) invert(1);
+}
+.mc-btn-add-fx {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px;
+    background: rgba(169, 169, 169, 0.12); color: var(--mc-accent-gray);
+    border: 1px dashed var(--mc-accent-gray); border-radius: 10px;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer;
+}

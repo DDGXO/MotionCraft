@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.text-shuffle" title="Text Shuffle" summary="Swaps letters in a range for random ones from a chosen character set, spacing preserved." family="words" keywords="text">
+  <settings>
+    <numeric key="level" value="0.0" minimum="0.0" maximum="1.0" label="Level" valueKind="percentage" increment="0.001" />
+    <numeric key="patternEvolution" value="0.0" minimum="0.0" maximum="25.0" increment="0.01" label="Pattern Evolution" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="25.0" increment="0.01" label="Random Seed" />
+    <numeric key="startingPoint" value="0.0" minimum="0.0" maximum="1.0" label="Starting Point" valueKind="percentage" increment="0.001" />
+    <numeric key="endingPoint" value="1.0" minimum="0.0" maximum="1.0" label="Ending Point" valueKind="percentage" increment="0.001" />
+    <choice key="characterSelection" value="0" label="Character Selection">
+      <option label="Mixed-Case Letters" value="2" />
+      <option label="Capital Letters" value="0" />
+      <option label="Small Letters" value="1" />
+      <option label="Digits and Letters" value="4" />
+      <option label="Digits Only" value="3" />
+      <option label="Symbols Only" value="12" />
+      <option label="Digits, Letters and Symbols" value="13" />
+      <option label="Extended Range" value="14" />
+      <option label="Layer Text Content" value="5" />
+      <option label="Asterisk Shape" value="6" />
+      <option label="Diamond Shape" value="10" />
+      <option label="Bullet Shape" value="7" />
+      <option label="Dash Shape" value="11" />
+      <option label="Underscore" value="8" />
+      <option label="Blank Output" value="9" />
+    </choice>
+    <toggle key="preserveSpacing" value="true" label="Preserve Spacing" />
+  </settings>
+  <behavior language="javascript"><![CDATA[
+    const CHARACTER_SETS = [
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "abcdefghijklmnopqrstuvwxyz",
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "0123456789",
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+      null,
+      "*", "•", "_", " ", "◊", "-",
+      "!@#$%^*()[]{}:;,.<>/?~`+-=\\",
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^*()[]{}:;,.<>/?~`+-=\\",
+      "αβγδλμπΨΦΩ∞∑∈≠≥✓✗➝←∙¶‽àãëæñüóçµABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^*()[]{}:;,.<>/?~`+-=\\"
+    ];
+    // Neighbouring letters sample the noise field a golden-ratio
+    // step apart, which keeps their rolls uncorrelated.
+    function noiseUnit(index, seedValue) {
+      return (motioncraftScript.simplexNoise(index * 1.6180339, seedValue) + 1) / 2;
+    }
+    function evaluateFrame(frame, layer, settings) {
+      const text = layer.text || "";
+      const from = Math.round(text.length * settings.startingPoint);
+      const until = Math.round(text.length * settings.endingPoint);
+      const charset = CHARACTER_SETS[settings.characterSelection] === null
+        ? text
+        : (CHARACTER_SETS[settings.characterSelection] || "");
+      let middle = "";
+      for (let index = from; index < until; index++) {
+        const letter = text.charAt(index);
+        const keep = noiseUnit(index - from, settings.randomSeed)
+                >= settings.level
+            || (settings.preserveSpacing && letter === " ")
+            || charset.length === 0;
+        if (keep) {
+          middle += letter;
+        } else {
+          const roll = noiseUnit(index - from,
+            settings.patternEvolution + 0.5);
+          const pick = Math.min(charset.length - 1,
+            Math.floor(roll * charset.length));
+          middle += charset.charAt(pick);
+        }
+      }
+      layer.text = text.slice(0, from) + middle + text.slice(until);
+      return layer;
+    }
+  ]]></behavior>
+</effectDefinition>

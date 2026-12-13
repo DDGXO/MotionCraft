@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.number-counter" title="Number Counter" summary="Adds to and scales the number written in the text, grouped in thousands." keywords="text,utility" family="words">
+    <settings>
+        <numeric key="addAmount" value="0" minimum="-100000" maximum="100000" increment="1" label="Add Amount" />
+        <numeric key="multiplyAmount" value="1" minimum="-2" maximum="2" increment=".01" label="Multiply Amount" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+    // Group thousands with commas. The number of decimal places
+    // follows the token as written in the layer text, the sign of a
+    // negative fraction is kept, and non-finite results show as 0.
+    function formatGrouped(value, places) {
+      if (!Number.isFinite(value)) value = 0;
+      return new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: places,
+        maximumFractionDigits: places,
+        useGrouping: true
+      }).format(value);
+    }
+    function formatValue(token, value) {
+      let places = 0;
+      if (token.includes(".")) {
+        places = token.split(".").pop().replace(/,/g, "").length;
+      }
+      if (!token.includes(",")) {
+        return Number.isFinite(value) ? value.toFixed(places) : (0).toFixed(places);
+      }
+      return formatGrouped(value, places);
+    }
+    function evaluateFrame(frame, layer, settings) {
+      if (!layer.text) return layer;
+      const segments = layer.text.match(
+        /([-+]?[0-9,]*\.[0-9,]*)|([-+]?[0-9,]+)|(.)/giu);
+      if (!segments) return layer;
+      const numeric = /(^[-+]?[0-9,]*\.[0-9,]*$)|(^[-+]?[0-9,]+$)/iu;
+      layer.text = segments.map((token) => {
+        if (!numeric.test(token)) return token;
+        const base = Number.parseFloat(token.replace(/,/g, ""));
+        return formatValue(
+          token, base * settings.multiplyAmount + settings.addAmount);
+      }).join("");
+      return layer;
+    }
+  ]]></behavior>
+</effectDefinition>

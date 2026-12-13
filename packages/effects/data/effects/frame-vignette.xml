@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.frame-vignette" title="Frame Vignette" summary="Darkens the corners toward a chosen colour with rounded falloff, or cuts them out transparent." family="cutout" keywords="masking,frame">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="dimensions" value="0.95" minimum="0.001" maximum="2.0" increment="0.001" label="Dimensions" valueKind="percentage" />
+    <numeric key="cornerRoundness" value="1.5" minimum="0.0" maximum="9.9" increment="0.01" label="Corner Roundness" valueKind="percentage" />
+    <numeric key="edgeSoftness" value="0.5" minimum="0.001" maximum="1.0" increment="0.001" label="Edge Softness" />
+    <numeric key="effectPower" value="0.8" minimum="0.0" maximum="1.0" increment="0.005" label="Effect Power" />
+    <numeric key="colourWash" value="0.2" minimum="0.0" maximum="1.0" increment="0.01" label="Colour Wash" valueKind="percentage" />
+    <color key="overlayColor" value="#000000" label="Chosen Colour" />
+    <toggle key="cutOut" value="false" label="Cut Out" />
+  </settings>
+  <program programKind="fragment"><![CDATA[
+float edgeRamp(float edge0, float edge1, float x) {
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+void main() {
+    vec2 centred = (layerUv * 2.0 - 1.0) / (dimensions + edgeSoftness * 0.25);
+    vec2 powered = exp2(log2(max(abs(centred), vec2(0.000001))) * (cornerRoundness + 1.0));
+    float edgeAmount = edgeRamp(1.0 - edgeSoftness, 1.0, powered.x + powered.y);
+    vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+    vec3 darkened = mix(origin.rgb * origin.rgb, overlayColor.rgb * origin.a, colourWash);
+    vec4 edge = cutOut ? vec4(0.0) : vec4(darkened, origin.a);
+    gl_FragColor = mix(origin, edge, edgeAmount * effectPower);
+}
+]]></program>
+</effectDefinition>

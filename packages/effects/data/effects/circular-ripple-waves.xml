@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.circular-ripple-waves" title="Circular Ripple Waves" summary="Bends the picture with concentric waves contained inside a soft-edged circle." keywords="warp" family="warp">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="repetitionRate" value="20" minimum="0" maximum="100" label="Repetition Rate" increment="0.01" />
+        <numeric key="effectPower" value="0.025" minimum="-1" maximum="1" label="Effect Power" increment="0.001" />
+        <numeric key="cycleOffset" value="0" minimum="-1000" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+        <numeric key="radialReach" value="0.3" minimum="0.0" maximum="0.8" label="Radial Reach" increment="0.01" />
+        <numeric key="edgeSoftness" value="0.1" minimum="0.001" maximum="1.0" increment="0.001" label="Edge Softness" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        vec2 ripplePoint() {
+            vec2 hub = layerCenterUv
+                + vec2(middlePoint.x, -middlePoint.y) * 0.001;
+            float squash = screenSizePixels.y / screenSizePixels.x;
+            vec2 spoke = screenUv - hub;
+            spoke.y *= squash;
+            float radius = sqrt(dot(spoke, spoke));
+            float halfBand = radialReach * edgeSoftness * 0.5;
+            float inner = max(radialReach - halfBand, 0.0);
+            float outer = max(radialReach + halfBand, inner + 0.00001);
+            float gate = 1.0 - smoothstep(inner, outer, radius);
+            float crest = sin((radius * repetitionRate + cycleOffset)
+                * 6.28318);
+            vec2 direction = radius > 0.0 ? spoke / radius : vec2(0.0);
+            spoke += direction * crest * gate * effectPower * 0.5;
+            spoke.y /= squash;
+            return hub + spoke;
+        }
+        void main() {
+            gl_FragColor = sampleTexture(sourceLayer.image, ripplePoint());
+        }
+]]></program>
+</effectDefinition>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.toon-shading" title="Toon Shading" summary="Colours flattened into bands, strong edges traced in the chosen outline colour." family="outlines">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <range key="effectPower" value="20.0" minimum="1.0" maximum="100.0" label="Effect Power" />
+        <color key="chosenColour" value="#FF0000" label="Chosen Colour" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec2 diagonalStep = vec2(0.5 / screenSizePixels.x, 0.5 / screenSizePixels.y);
+    vec4 neighbour = sampleTexture(sourceLayer.image, screenUv + diagonalStep);
+    vec4 linearGap = exp2(log2(max(pixel, vec4(0.000001))) * 2.2)
+                   - exp2(log2(max(neighbour, vec4(0.000001))) * 2.2);
+    float edgeAmount = clamp(sqrt(dot(linearGap, linearGap)) * effectPower - 0.5, 0.0, 1.0);
+    vec3 scaled = pixel.rgb * 6.999;
+    vec3 banded = (scaled - fract(scaled)) / 6.0;
+    gl_FragColor = vec4(mix(banded, chosenColour.rgb, edgeAmount), pixel.a);
+}
+]]></program>
+</effectDefinition>

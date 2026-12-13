@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.zoom-streak-blur" title="Zoom Streak Blur" summary="Colour pulled away from or toward the centre, channels combined separately." family="soft-focus" keywords="blur" allowsOverdraw="true" maximumOverdraw="0.1">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="middlePoint" label="Middle Point" />
+    <numeric key="effectPower" value="0.15" minimum="0.0" maximum="1.0" increment="0.01" label="Effect Power" />
+    <numeric key="opacity" label="Opacity" value="1.0" minimum="0.0" maximum="1.0" valueKind="percentage" />
+    <numeric key="biasLevel" label="Bias Level" value="0.0" minimum="-1.0" maximum="1.0" valueKind="percentage" />
+    <toggle key="adaptiveSampling" value="true" label="Adaptive Sampling" />
+    <choice key="redChannel" value="1" label="Red Channel">
+      <option label="Minimum" value="0" />
+      <option label="Maximum" value="1" />
+      <option label="Average" value="3" />
+      <option label="Turned Off" value="2" />
+    </choice>
+    <choice key="greenChannel" value="1" label="Green Channel">
+      <option label="Minimum" value="0" />
+      <option label="Maximum" value="1" />
+      <option label="Average" value="3" />
+      <option label="Turned Off" value="2" />
+    </choice>
+    <choice key="channelB" value="1" label="Channel B">
+      <option label="Minimum" value="0" />
+      <option label="Maximum" value="1" />
+      <option label="Average" value="3" />
+      <option label="Turned Off" value="2" />
+    </choice>
+    <choice key="channelA" value="1" label="Channel A">
+      <option label="Minimum" value="0" />
+      <option label="Maximum" value="1" />
+      <option label="Average" value="3" />
+      <option label="Turned Off" value="2" />
+    </choice>
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+float foldChannel(float held, float incoming, int mode) {
+  float picked = held;
+  picked = mode == 0 ? min(held, incoming) : picked;
+  picked = mode == 1 ? max(held, incoming) : picked;
+  picked = mode == 3 ? held + incoming : picked;
+  return picked;
+}
+vec4 foldSample(vec4 held, vec4 incoming) {
+  return vec4(foldChannel(held.r, incoming.r, redChannel),
+              foldChannel(held.g, incoming.g, greenChannel),
+              foldChannel(held.b, incoming.b, channelB),
+              foldChannel(held.a, incoming.a, channelA));
+}
+vec4 foldDivisor(float taps) {
+  return vec4(redChannel == 3 ? taps : 1.0, greenChannel == 3 ? taps : 1.0,
+              channelB == 3 ? taps : 1.0, channelA == 3 ? taps : 1.0);
+}
+vec4 straighten(vec4 premultiplied) {
+  return premultiplied.a > 0.0
+    ? vec4(premultiplied.rgb / premultiplied.a, premultiplied.a) : premultiplied;
+}
+
+void main() {
+  vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+  vec2 focusLayer = vec2(0.5 + middlePoint.x / 500.0, 0.5 - middlePoint.y / 500.0);
+  vec2 focusScreen = layerPointToScreen(focusLayer);
+  vec2 radial = screenUv.st - focusScreen;
+  float focusDistance = length(layerUv.st - focusLayer);
+  float reach = length(effectPower * 0.5 / texel)
+    * (adaptiveSampling ? focusDistance
+                        : smoothstep(0.0, length(texel) * 5.0, focusDistance));
+  int taps = int(clamp(reach, 1.01, 100.01));
+  vec2 span = normalize(radial) * texel * reach;
+  span *= screenSizePixels.y > screenSizePixels.x
+    ? vec2(screenSizePixels.x / screenSizePixels.y, 1.0)
+    : vec2(1.0, screenSizePixels.y / screenSizePixels.x);
+  vec4 origin = sampleTexture(sourceLayer.image, screenUv.st);
+  vec4 folded = straighten(origin);
+  for (int i = 1; i < taps; i++) {
+    float u = float(i) / float(max(taps - 1, 1)) - (0.5 + biasLevel * 0.5);
+    folded = foldSample(folded, sampleTexture(sourceLayer.image, screenUv.st - span * u));
+  }
+  folded /= foldDivisor(float(taps));
+  folded.rgb *= folded.a;
+  gl_FragColor = mix(origin, folded, opacity);
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.turbulence-pattern-dense" title="Turbulence Pattern Dense" summary="Dense turbulent clouds from two colours, with bias, opacity, and mixing controls." family="patterns" keywords="procedural,random,fractal">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="depthShift" label="Depth Shift" />
+    <vector2 key="shiftAmount" label="Shift Amount" />
+    <numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+    <numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+    <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+    <numeric key="forceLevel" value="1.0" minimum="0.1" maximum="1.5" label="Force Level" increment="0.01" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    <color key="colourSlot1" value="#000000" label="Colour Slot 1" />
+    <color key="colourSlot2" value="#FFFFFF" label="Colour Slot 2" />
+    <numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.001" label="Opacity" valueKind="percentage" />
+    <choice key="mixingMethod" value="0" label="Mixing Method">
+      <option label="Standard" value="0" />
+      <option label="Multiply Amount" value="1" />
+      <option label="Screen Blend" value="2" />
+    </choice>
+    <numeric key="biasLevel" value="0.0" minimum="-1.0" maximum="1.0" label="Bias Level" increment="0.01" />
+    <range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Dense turbulence with bias, opacity and mixing controls.
+    float cornerValue(vec3 corner) {
+        vec3 scrambled = fract(corner * vec3(0.1137, 0.0973, 0.1031));
+        scrambled += dot(scrambled, scrambled.yzx + 27.43);
+        return fract((scrambled.x + scrambled.z) * scrambled.y);
+    }
+
+    vec3 cornerGradient(vec3 corner) {
+        float seed = cornerValue(corner);
+        float turn = seed * 6.2831853;
+        float height = fract(seed * 13.73) * 2.0 - 1.0;
+        float ring = sqrt(max(0.0, 1.0 - height * height));
+        return vec3(cos(turn) * ring, sin(turn) * ring, height);
+    }
+
+    float gradientField(vec3 point) {
+        vec3 cell = floor(point);
+        vec3 local = fract(point);
+        vec3 curve = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+        float result = 0.0;
+        for (int dz = 0; dz <= 1; dz++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                for (int dx = 0; dx <= 1; dx++) {
+                    vec3 offset = vec3(float(dx), float(dy), float(dz));
+                    vec3 weight = mix(1.0 - curve, curve, offset);
+                    result += weight.x * weight.y * weight.z
+                            * dot(cornerGradient(cell + offset), local - offset);
+                }
+            }
+        }
+        return result * 1.6;
+    }
+
+    float turbulenceField(vec2 point, vec2 parallax, float evolution) {
+        float total = 0.0;
+        float amplitude = 0.5;
+        for (int octave = 0; octave < 9; octave++) {
+            if (octave >= int(detailLayers)) break;
+            total += amplitude * abs(gradientField(vec3(point, evolution)));
+            point = point * 2.0 + parallax;
+            amplitude *= 0.5;
+        }
+        return total;
+    }
+
+    void main() {
+        vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = layerUv;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        point += shiftAmount * vec2(-1.0, 1.0) / 500.0;
+        vec2 parallax = depthShift * vec2(-1.0, 1.0) / 100.0;
+        vec2 axisScale = vec2(sizeFactor * elongation.y, sizeFactor * elongation.x);
+        float pattern = turbulenceField((point - 0.5) / axisScale + 0.5, parallax,
+                                        patternEvolution + 7391.935 * randomSeed)
+                      * forceLevel;
+        pattern = clamp(pattern + biasLevel, 0.0, 1.0);
+        vec4 coloured = mix(colourSlot1, colourSlot2, pattern);
+        vec3 plainOrigin = origin.rgb / max(origin.a, 0.0001);
+        vec3 combined = coloured.rgb;
+        if (mixingMethod == 1) combined = plainOrigin * coloured.rgb;
+        else if (mixingMethod == 2) {
+            combined = 1.0 - (1.0 - plainOrigin) * (1.0 - coloured.rgb);
+        }
+        vec4 result = vec4(combined, 1.0) * origin.a;
+        gl_FragColor = mix(origin, result, opacity);
+    }
+    ]]></program>
+</effectDefinition>

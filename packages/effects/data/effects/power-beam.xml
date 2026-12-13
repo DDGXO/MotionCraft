@@ -1,0 +1,129 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.power-beam" title="Power Beam" summary="Energy beam between two points: sharp core, wider glow, outer halo, flicker, and wobble." family="glow-shadow" keywords="procedural,neon">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector2 key="startingPoint" value="-200,-200" label="Starting Point" />
+<vector2 key="endingPoint" value="200,200" label="Ending Point" />
+<color key="chosenColour" value="#FF77FF" label="Chosen Colour" />
+<color key="haloGlowColour" value="#DDBBAA" label="Halo Glow Colour" />
+<numeric key="dispersion" value="40.0" minimum="0.01" maximum="50.0" increment="0.01" label="Dispersion" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<numeric key="haloGlow" value=".5" minimum="0.0" maximum="1.0" increment="0.01" label="Halo Glow" valueKind="percentage" />
+<numeric key="outerHaloPower" value=".3" minimum="0.0" maximum="1.0" increment="0.01" label="Outer Halo Power" valueKind="percentage" />
+<numeric key="outerHaloDispersion" value="40.0" minimum="0.01" maximum="50.0" increment="0.01" label="Outer Halo Dispersion" />
+<color key="outerHaloColour" value="#FF77FF" label="Outer Halo Colour" />
+<numeric key="extent" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" valueKind="percentage" label="Extent" />
+<numeric key="completion" value="0.5" minimum="-0.5" maximum="1.5" increment="0.01" label="Completion" valueKind="percentage" />
+<numeric key="blurAmount" value="0" minimum="0" maximum="2" increment="0.01" label="Blur Amount" />
+<choice key="mixingMethod" value="2" label="Mixing Method">
+<option label="Standard" value="0" />
+<option label="Multiply Amount" value="1" />
+<option label="Screen Blend" value="2" />
+</choice>
+<numeric key="effectPower" value="0.02" minimum="0.0" maximum="1.0" increment="0.001" label="Effect Power" valueKind="percentage" />
+<numeric key="repetitionRate" value="15" minimum="0.05" maximum="20.0" increment="0.01" label="Repetition Rate" />
+<numeric key="effectPower2" value="0.02" minimum="0.0" maximum="1.0" increment="0.001" label="Effect Power" valueKind="percentage" />
+<numeric key="repetitionRate2" value="30" minimum="0.05" maximum="120.0" increment="0.01" label="Repetition Rate" />
+<numeric key="cycleOffset" value="0" minimum="-999" maximum="999" increment="0.1" label="Cycle Offset" />
+<numeric key="variationAmount" value="0" minimum="0" maximum="1" increment="0.01" label="Variation Amount" valueKind="percentage" />
+<numeric key="patternEvolution" value="0" minimum="-999" maximum="999" increment="0.01" label="Pattern Evolution" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Energy beam between two points: distance to the visible segment
+    // drives a sharp core, a wider glow and an outer halo, with flicker
+    // in time and a wobble along the beam length.
+    float latticeValue(vec2 corner) {
+        vec2 scrambled = fract(corner * vec2(0.1031, 0.1137));
+        scrambled += dot(scrambled, scrambled.yx + 31.71);
+        return fract((scrambled.x + scrambled.y) * scrambled.x);
+    }
+
+    float valueField(vec2 point) {
+        vec2 cell = floor(point);
+        vec2 local = fract(point);
+        vec2 curve = local * local * (3.0 - 2.0 * local);
+        float lower = mix(latticeValue(cell), latticeValue(cell + vec2(1.0, 0.0)), curve.x);
+        float upper = mix(latticeValue(cell + vec2(0.0, 1.0)),
+                          latticeValue(cell + vec2(1.0, 1.0)), curve.x);
+        return mix(lower, upper, curve.y);
+    }
+
+    float segmentDistance(vec2 point, vec2 startPoint, vec2 endPoint) {
+        vec2 span = endPoint - startPoint;
+        float along = clamp(dot(point - startPoint, span)
+                            / max(dot(span, span), 0.00000001), 0.0, 1.0);
+        return length(point - (startPoint + span * along));
+    }
+
+    vec4 beamColour(vec2 plane, float phase, vec2 origin, vec2 span) {
+        float windowStart = 0.5 + phase - extent * 0.5;
+        float windowEnd = windowStart + extent;
+        vec2 segmentStart = origin + span * saturate(windowStart);
+        vec2 segmentEnd = origin + span * saturate(windowEnd);
+        float along = dot(plane - origin, span) / max(length(span), 0.000001);
+        float distanceToBeam = min(segmentDistance(plane, segmentStart, segmentEnd), 0.5)
+                             + saturate(-windowEnd) + saturate(windowStart - 1.0);
+        float wobble = 1.0 + sin(along * repetitionRate2 * 3.14159 + cycleOffset)
+                     * effectPower2;
+        if (variationAmount > 0.0) {
+            float noisy = 1.0 + (valueField(vec2(
+                along * repetitionRate2 * 2.0 + cycleOffset,
+                patternEvolution * 13.73)) - 0.5) * effectPower2 * 2.0;
+            wobble = mix(wobble, noisy, variationAmount);
+        }
+        float coreFalloff = max(0.0001, 51.0 - dispersion);
+        float haloFalloff = max(0.0001, 51.0 - outerHaloDispersion);
+        float halo = pow((1.0 - abs(pow(max(0.0, 1.0 - distanceToBeam), haloFalloff)
+                                    - 0.5)) * 0.5, 2.232) * 2.5 * outerHaloPower;
+        float flicker = sin(repetitionRate * timeSeconds * 3.14159);
+        float glowGain = haloGlow * (1.0 + flicker * effectPower);
+        float coreGain = 1.0 + flicker * effectPower * 0.5;
+        float sharpness = pow(coreFalloff, 1.5);
+        float coreShape = pow(1.0 - clamp(distanceToBeam * wobble, 0.0001, 0.5),
+                              sharpness);
+        float glowShape = pow(1.0 - clamp(distanceToBeam, 0.0001, 0.5),
+                              sharpness / 5.0);
+        vec3 rgb = pow(vec3(coreShape), 1.0 / max(chosenColour.rgb, vec3(0.0001)))
+                 * coreGain
+                 + pow(vec3(glowShape), 1.0 / max(haloGlowColour.rgb, vec3(0.0001)))
+                 * glowGain
+                 + halo * outerHaloColour.rgb;
+        return clamp(vec4(rgb, 1.0) * opacity, 0.0, 1.0);
+    }
+
+    void main() {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv);
+        vec2 plane = layerUv - 0.5;
+        plane.x *= layerSizePixels.x / layerSizePixels.y;
+        plane.y *= -1.0;
+        vec2 origin = startingPoint / 1000.0;
+        vec2 span = endingPoint / 1000.0 - origin;
+        float phase = (completion - 0.5) * 2.0;
+        vec4 beam;
+        if (blurAmount <= 0.0) {
+            beam = beamColour(plane, phase, origin, span);
+        } else {
+            beam = vec4(0.0);
+            for (int tap = 1; tap <= 20; tap++) {
+                float offset = float(tap) * blurAmount * 0.01;
+                beam += saturate(beamColour(plane, phase + offset, origin, span));
+                beam += saturate(beamColour(plane, phase - offset, origin, span));
+            }
+            beam /= 40.0;
+        }
+        vec3 plainBase = base.rgb / max(base.a, 0.00001);
+        vec4 result;
+        if (mixingMethod == 0) {
+            beam *= base.a;
+            result = beam + base * (1.0 - beam.a);
+        } else if (mixingMethod == 1) {
+            vec3 multiplier = beam.rgb + (1.0 - beam.a);
+            result = vec4(plainBase * multiplier, 1.0) * base.a;
+        } else {
+            result = vec4(1.0 - (1.0 - plainBase) * (1.0 - beam.rgb), 1.0) * base.a;
+        }
+        gl_FragColor = result;
+    }
+    ]]></program>
+</effectDefinition>

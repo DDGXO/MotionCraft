@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.reveal-sweep-edge" title="Reveal Sweep Edge" summary="Shows the layer only between two tilted boundaries with softened edges." family="cutout" keywords="mask,masking">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="startingPoint" value="0.0" minimum="-0.5" maximum="1.5" increment="0.001" label="Starting Point" valueKind="percentage" />
+    <numeric key="endingPoint" value="1.0" minimum="-0.5" maximum="1.5" increment="0.001" label="Ending Point" valueKind="percentage" />
+    <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="edgeSoftness" value="0.0" minimum="0.0" maximum="100.0" increment="0.1" label="Edge Softness" />
+  </settings>
+  <program programKind="fragment"><![CDATA[
+float softGate(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return step(edge0, x);
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+float sweepPosition() {
+    float angle = tiltAngle * 0.0174533;
+    vec2 axis = vec2(cos(angle), -sin(angle));
+    return dot(layerUv.st - 0.5, axis) + 0.5;
+}
+
+void main() {
+    float position = sweepPosition();
+    float soft = edgeSoftness / 100.0;
+    float entered = softGate(startingPoint - soft, startingPoint, position);
+    float remaining = 1.0 - softGate(endingPoint, endingPoint + soft, position);
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv.st) * (entered * remaining);
+}
+]]></program>
+</effectDefinition>

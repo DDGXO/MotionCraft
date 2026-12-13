@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.linear-direction-blur" title="Linear Direction Blur" summary="Blur along one straight direction at the chosen angle, centre tap weighted heavier." family="soft-focus" keywords="blur" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.15" minimum="0.0" maximum="1.0" label="Effect Power" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  // Centre sample plus endpoint-weighted taps: the far endpoint on
+  // the negative side is present, the positive one is replaced by
+  // the centre, so the centre carries extra weight.
+  vec4 acc = sampleTexture(tex, centreUv);
+  for (int i = 1; i < taps; i++) {
+    float u = 1.0 - 2.0 * float(i) / float(max(taps - 1, 1));
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+void main() {
+  vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+  float heading = tiltAngle * 0.0174533;
+  vec2 span = vec2(cos(heading), -sin(heading)) * effectPower;
+  span.x *= screenSizePixels.y / screenSizePixels.x;
+  int taps = tapsForSpan(span, texel);
+  gl_FragColor = integrateSegment(sourceLayer.image, screenUv, span * 0.5, taps, true);
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.opacity-fade" title="Opacity Fade" summary="Fades the layer in at the start and out at the end over the set times." family="cutout" keywords="opacity,visibility,auto">
+<settings>
+<numeric key="fadeInTime" value="0.5" minimum="0.0" maximum="10.0" label="Fade In Time" valueKind="seconds" />
+<numeric key="fadeOutTime" value="0.5" minimum="0.0" maximum="10.0" label="Fade Out Time" valueKind="seconds" />
+</settings>
+<behavior language="javascript"><![CDATA[
+function smoothGain(x) {
+    var c = Math.max(0, Math.min(1, x));
+    return c < 0.5 ? 2 * c * c : -1 + (4 - 2 * c) * c;
+}
+function evaluateFrame(frame, layer, settings) {
+    var headShare = settings.fadeInTime / frame.duration;
+    var tailShare = settings.fadeOutTime / frame.duration;
+    var gain = 1;
+    if (headShare > 0 && frame.time < headShare) {
+        gain *= smoothGain(frame.time / headShare);
+    }
+    if (tailShare > 0 && frame.time > 1 - tailShare) {
+        gain *= smoothGain((1 - frame.time) / tailShare);
+    }
+    layer.alpha *= gain;
+    return layer;
+}
+]]></behavior>
+</effectDefinition>

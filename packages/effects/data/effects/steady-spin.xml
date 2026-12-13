@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.steady-spin" title="Steady Spin" summary="Rotates the layer continuously at the set revolutions per minute." family="motion" keywords="transform,auto,linked,camera">
+<settings>
+<numeric key="revolutionsPerMinute" value="60.0" minimum="-3600.0" maximum="3600.0" increment="1" label="Revolutions per Minute" valueKind="revolutionsPerMinute" />
+</settings>
+<behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  layer.transform.angle += settings.revolutionsPerMinute;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

@@ -1,0 +1,68 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.shadow-glow" title="Shadow Glow" summary="Coloured light diffused outward from the dark areas of the layer." family="glow-shadow" keywords="colour" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <numeric key="diffusionAmount" value="0.25" minimum="0.0" maximum="2.0" label="Diffusion Amount" increment="0.005" />
+        <numeric key="cutoffLevel" value="0.3" minimum="0.0" maximum="1.0" label="Cutoff Level" increment="0.001" />
+        <color key="chosenColour" value="#FF5566" label="Chosen Colour" />
+        <range key="mixAmount" value="0.25" minimum="0.0" maximum="1" label="Mix Amount" valueKind="percentage" />
+        <numeric key="opacity" value="0.75" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="downsampledLayer" sourceKind="passBuffer" downscaleFactor="2" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+        <media key="verticalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="downsampledLayer" />
+        <renderPass writesTo="horizontalBlurBuffer" />
+        <renderPass writesTo="verticalBlurBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 stageSample(vec2 uv) {
+    return passNumber == 1 ? sampleTexture(downsampledLayer.image, uv)
+                           : sampleTexture(horizontalBlurBuffer.image, uv);
+}
+vec4 darkPart(vec4 pixel) {
+    float level = dot(pixel.rgb, vec3(0.2126, 0.7152, 0.0722));
+    return level >= cutoffLevel ? vec4(0.0) : mix(pixel, chosenColour * pixel.a, mixAmount);
+}
+vec4 pairedSpread(vec2 stepUv, vec2 uv, float reach) {
+    if (diffusionAmount <= 0.0) return vec4(0.0);
+    float sigma = reach / 2.14596602;
+    float centreWeight = exp(0.0);
+    vec4 total = stageSample(uv) * centreWeight;
+    float weightSum = centreWeight;
+    for (float k = 1.0; k <= reach; k += 2.0) {
+        float wNear = exp(-(k * k) / (2.0 * sigma * sigma));
+        float wFar = exp(-((k + 1.0) * (k + 1.0)) / (2.0 * sigma * sigma));
+        float pairWeight = wNear + wFar;
+        float mergedOffset = (k * wNear + (k + 1.0) * wFar) / pairWeight;
+        vec2 left = clamp(uv - stepUv * mergedOffset, vec2(0.0), vec2(1.0));
+        vec2 right = clamp(uv + stepUv * mergedOffset, vec2(0.0), vec2(1.0));
+        total += (stageSample(left) + stageSample(right)) * pairWeight;
+        weightSum += 2.0 * pairWeight;
+    }
+    return total / weightSum;
+}
+float spreadReach() {
+    return diffusionAmount * 0.5 * 1.14 / 12.0 * length(previewSizePixels);
+}
+void main() {
+    if (passNumber == 0) {
+        gl_FragColor = darkPart(sampleTexture(sourceLayer.image, screenUv));
+    } else if (passNumber == 1) {
+        gl_FragColor = pairedSpread(vec2(1.0 / downsampledLayer.dimensions.x, 0.0), screenUv, spreadReach());
+    } else if (passNumber == 2) {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv);
+        vec4 glow = diffusionAmount <= 0.0 ? darkPart(base)
+            : pairedSpread(vec2(0.0, 1.0 / horizontalBlurBuffer.dimensions.y), screenUv, spreadReach());
+        vec3 glowRgb = glow.rgb / max(glow.a, 0.0001);
+        vec3 baseRgb = base.rgb / max(base.a, 0.0001);
+        vec4 veil = vec4(glowRgb * baseRgb, 1.0) * min(base.a, glow.a) * opacity;
+        gl_FragColor = base * (1.0 - veil.a) + veil;
+    } else {
+        gl_FragColor = sampleTexture(verticalBlurBuffer.image, screenUv);
+    }
+}
+]]></program>
+</effectDefinition>

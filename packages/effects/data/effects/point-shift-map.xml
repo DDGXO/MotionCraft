@@ -1,0 +1,66 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.point-shift-map" title="Point Shift Map" summary="Shifts the composition per axis using two chosen channels from this layer as the map." family="warp" keywords="warp,brightnessMap,glitch">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <choice key="horizontalValue" value="1" label="Horizontal Value">
+            <option label="Brightness" value="0" />
+            <option label="Red Channel" value="1" />
+            <option label="Green Channel" value="2" />
+            <option label="Channel B" value="3" />
+        </choice>
+        <choice key="verticalValue" value="2" label="Vertical Value">
+            <option label="Brightness" value="0" />
+            <option label="Red Channel" value="1" />
+            <option label="Green Channel" value="2" />
+            <option label="Channel B" value="3" />
+        </choice>
+        <choice key="edgeHandling" value="1" label="Edge Handling">
+            <option label="Repeat Count" value="0" />
+            <option label="Reflection" value="1" />
+            <option label="Clear Output" value="2" />
+            <option label="Tiled" value="3" />
+        </choice>
+        <toggle key="fromTheMiddle" value="false" label="From the Middle" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        float channelValue(vec4 pixel, int which) {
+            vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+            if (which == 1) weights = vec3(1.0, 0.0, 0.0);
+            else if (which == 2) weights = vec3(0.0, 1.0, 0.0);
+            else if (which == 3) weights = vec3(0.0, 0.0, 1.0);
+            return dot(pixel.rgb, weights);
+        }
+        vec4 finishShift(vec2 at, float ownAlpha) {
+            bool outside = at.x < 0.0 || at.x > 1.0
+                || at.y < 0.0 || at.y > 1.0;
+            if (edgeHandling == 2 && outside) return vec4(0.0);
+            vec2 wrapped = at;
+            if (edgeHandling == 1) {
+                wrapped = vec2(1.0)
+                    - abs(mod(at, vec2(2.0)) - vec2(1.0));
+            } else if (edgeHandling == 3) {
+                wrapped = fract(at);
+            }
+            vec4 shifted = sampleTexture(compositionLayer.image, wrapped);
+            return edgeHandling == 0 ? shifted : shifted * ownAlpha;
+        }
+
+        void main() {
+            vec4 own = sampleTexture(sourceLayer.image, screenUv);
+            vec2 drive = vec2(channelValue(own, horizontalValue),
+                channelValue(own, verticalValue));
+            if (fromTheMiddle) drive = drive * 2.0 - 1.0;
+            if (reverseOutput) drive = vec2(1.0) - drive;
+            bool known = horizontalValue >= 0 && horizontalValue <= 3
+                && verticalValue >= 0 && verticalValue <= 3;
+            vec2 step = shiftAmount * vec2(
+                -layerSizePixels.x / layerSizePixels.y, 1.0) * 0.001;
+            vec2 at = screenUv + (known
+                ? step * drive * own.a : vec2(0.0));
+            gl_FragColor = finishShift(at, own.a);
+        }
+]]></program>
+</effectDefinition>

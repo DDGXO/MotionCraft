@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.quadrilateral" title="Quadrilateral" summary="Four free corners joined in order, outline optionally left open.">
+  <settings>
+    <vector2 key="pointNumber1" label="Point Number 1" value="-100,-100" />
+    <vector2 key="pointNumber2" label="Point Number 2" value="50,-100" />
+    <vector2 key="pointNumber3" label="Point Number 3" value="100,100" />
+    <vector2 key="pointNumber4" label="Point Number 4" value="-100,100" />
+    <toggle key="closeOutline" value="true" label="Close Outline" />
+  </settings>
+  <anchor key="p1" setting="pointNumber1" anchorKind="plane" marker="hollowDot" />
+  <anchor key="p2" setting="pointNumber2" anchorKind="plane" marker="hollowDot" />
+  <anchor key="p3" setting="pointNumber3" anchorKind="plane" marker="hollowDot" />
+  <anchor key="p4" setting="pointNumber4" anchorKind="plane" marker="hollowDot" />
+  <behavior language="javascript"><![CDATA[
+    // Corners are collected by walking the numbered setting names,
+    // so anchors and outline share one gathered list.
+    const COUNT = 4;
+    const gathered = (settings) =>
+      Array.from({ length: COUNT }, (_, index) => settings["pointNumber" + (index + 1)]);
+    function buildAnchors(settings) {
+      return Object.fromEntries(
+        gathered(settings).map((point, index) => ["p" + (index + 1), point]));
+    }
+    function buildOutline(settings) {
+      const outline = gathered(settings).map((point) => [point.x, point.y]);
+      outline.push({ closed: settings.closeOutline });
+      return outline;
+    }
+  ]]></behavior>
+</shapeDefinition>

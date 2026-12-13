@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.starfield-scatter" title="Starfield Scatter" summary="Volumetric fractal star space contained inside the layer shape." family="patterns" keywords="procedural,random">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector2 key="shiftAmount" label="Shift Amount" />
+<numeric key="sizeFactor" value="0.3" minimum="0.01" maximum="9.00" label="Size Factor" increment="0.01" />
+<numeric key="lightness" value="0.0015" minimum="0.0001" maximum="0.300" label="Lightness" increment="0.0001" />
+<numeric key="darkMatterAmount" value="0.300" minimum="0.001" increment="0.001" maximum="2.00" label="Dark Matter Amount" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Volumetric fractal star space inside the layer shape.
+    mat2 rotationMatrix(float angle) {
+        float cosine = cos(angle);
+        float sine = sin(angle);
+        return mat2(cosine, sine, -sine, cosine);
+    }
+
+    float foldDensity(vec3 point) {
+        float previousLength = 0.0;
+        float accumulated = 0.0;
+        for (int iteration = 0; iteration < 14; iteration++) {
+            point = abs(point) / max(dot(point, point), 0.0001) - 0.53;
+            point.yz = rotationMatrix(-0.09) * point.yz;
+            float currentLength = length(point);
+            accumulated += abs(currentLength - previousLength);
+            previousLength = currentLength;
+        }
+        return accumulated;
+    }
+
+    void main() {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv);
+        if (base.a <= 0.0001) discard;
+        vec2 plane = ((vec2(screenUv.x, 1.0 - screenUv.y) * screenSizePixels)
+                      - layerCenterPixels) / layerSizePixels;
+        plane.y *= layerSizePixels.y / layerSizePixels.x;
+        mat2 yaw = rotationMatrix(0.5 + 1.0 / screenSizePixels.x);
+        mat2 pitch = rotationMatrix(0.8 + 1.0 / screenSizePixels.y);
+        vec3 direction = vec3(plane * sizeFactor, 1.0);
+        direction.xz *= yaw;
+        direction.xy *= pitch;
+        vec3 origin = vec3(1.0, 0.5, 0.5) + vec3(-shiftAmount / 1000.0, -2.0);
+        origin.xz *= yaw;
+        origin.xy *= pitch;
+        vec3 volume = vec3(0.0);
+        float fade = 1.0;
+        for (int stepIndex = 0; stepIndex < 16; stepIndex++) {
+            float stepPosition = 0.1 + float(stepIndex) * 0.1;
+            vec3 samplePoint = origin + stepPosition * direction * 0.5;
+            samplePoint = abs(vec3(0.85) - mod(samplePoint, vec3(1.7)));
+            float density = foldDensity(samplePoint);
+            float dark = max(0.0, darkMatterAmount - density * density * 0.001);
+            float cubed = density * density * density;
+            if (stepIndex > 6) fade *= 1.0 - dark;
+            vec3 tint = vec3(stepPosition, stepPosition * stepPosition,
+                             pow(stepPosition, 4.0));
+            volume += fade * (1.0 + tint * cubed * lightness);
+            fade *= 0.73;
+        }
+        vec3 coloured = mix(vec3(0.0, volume.g, length(volume)), volume, 0.45);
+        gl_FragColor = vec4(coloured * 0.01, 1.0);
+    }
+    ]]></program>
+</effectDefinition>

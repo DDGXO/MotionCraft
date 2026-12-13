@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.zoom-blur-deep" title="Zoom Blur Deep" summary="Blur along lines away from the centre, stronger the farther out it gets." family="soft-focus" keywords="blur">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="middlePoint" label="Middle Point" />
+    <numeric key="effectPower" value="0.15" minimum="0.0" maximum="1.0" increment="0.01" label="Effect Power" />
+    <toggle key="adaptiveSampling" value="true" label="Adaptive Sampling" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  // Centre sample plus endpoint-weighted taps: the far endpoint on
+  // the negative side is present, the positive one is replaced by
+  // the centre, so the centre carries extra weight.
+  vec4 acc = sampleTexture(tex, centreUv);
+  for (int i = 1; i < taps; i++) {
+    float u = 1.0 - 2.0 * float(i) / float(max(taps - 1, 1));
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+void main() {
+  vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+  vec2 focusLayer = vec2(0.5 + middlePoint.x / 500.0, 0.5 - middlePoint.y / 500.0);
+  vec2 focusScreen = layerPointToScreen(focusLayer);
+  vec2 radial = screenUv.st - focusScreen;
+  float focusDistance = length(layerUv.st - focusLayer);
+  float reach = length(effectPower * 0.5 / texel) * (adaptiveSampling ? focusDistance : smoothstep(0.0, length(texel) * 5.0, focusDistance));
+  int taps = int(clamp(reach, 1.01, 100.01));
+  vec2 halfSpan = normalize(radial) * texel * reach * 0.5 * (screenSizePixels.y > screenSizePixels.x ? vec2(screenSizePixels.x / screenSizePixels.y, 1.0) : vec2(1.0, screenSizePixels.y / screenSizePixels.x));
+  gl_FragColor = integrateSegment(sourceLayer.image, screenUv.st, halfSpan, taps, false);
+}
+]]></program>
+</effectDefinition>

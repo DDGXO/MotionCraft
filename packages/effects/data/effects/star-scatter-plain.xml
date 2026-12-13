@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.star-scatter-plain" title="Star Scatter Plain" summary="Depth-layered stars on a jittered lattice, nearer layers larger and brighter." family="patterns" keywords="procedural,random">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector3 key="placement" label="Placement" />
+<numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+<numeric key="dimensions" value="0.1" minimum="0.0" maximum="5.0" label="Dimensions" increment="0.001" />
+<numeric key="edgeSoftness" value="1.0" minimum="0.0" maximum="20.0" label="Edge Softness" increment="0.1" />
+<color key="chosenColour" value="#FFFFFF" label="Chosen Colour" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<range key="level" value="25" minimum="1" maximum="50" label="Level" increment="1" />
+<numeric key="lightness" value="1.0" minimum="0.0" maximum="5" label="Lightness" increment="0.005" />
+<choice key="mixingMethod" value="2" label="Mixing Method">
+<option label="Standard" value="0" /><option label="Multiply Amount" value="1" />
+<option label="Screen Blend" value="2" /><option label="Cut Out" value="3" />
+</choice>
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Depth-layered stars: each layer is a sine-product lattice offset by
+    // a hashed jitter, nearer layers larger and brighter.
+    float layerJitterValue(vec2 seed) {
+        vec2 scrambled = fract(seed * vec2(0.1031, 0.1137));
+        scrambled += dot(scrambled, scrambled.yx + 31.71);
+        return fract((scrambled.x + scrambled.y) * scrambled.x);
+    }
+
+    vec2 layerJitter(vec2 seed) {
+        return vec2(layerJitterValue(seed),
+                    layerJitterValue(seed + vec2(26.57, 64.21)));
+    }
+
+    float starGlow(vec2 point, vec2 parallax, float depth) {
+        float starSize = dimensions * 0.001;
+        float depthFraction = fract(depth);
+        float depthBase = floor(depth);
+        float total = 0.0;
+        for (int layer = 1; layer < 50; layer++) {
+            if (float(layer) >= level) break;
+            float layerDepth = float(layer) - depthFraction;
+            vec2 layerPoint = point * (layerDepth / 9.0) + parallax
+                            + layerJitter(vec2(float(layer) + depthBase, 2.904));
+            float lattice = sin(layerPoint.x * 20.0) * sin(layerPoint.y * 20.0);
+            float star = smoothstep(1.0 - starSize - starSize * edgeSoftness,
+                                    1.0 - starSize, lattice);
+            total += star * smoothstep(level, 1.0, layerDepth);
+        }
+        return total;
+    }
+
+    void main() {
+        vec4 base = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = vec2(layerUv.x, 1.0 - layerUv.y) - 0.5;
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        point /= sizeFactor;
+        float glow = starGlow(point, -placement.xy / 1000.0, placement.z / 45.0);
+        vec3 starColour = mix(chosenColour.rgb + vec3(0.15), vec3(1.0), 0.05);
+        vec4 layer = clamp(vec4(starColour * glow * lightness, 1.0),
+                           0.0, 1.0) * glow;
+        vec3 plainBase = base.rgb / max(base.a, 0.0001);
+        vec4 result;
+        if (mixingMethod == 1) {
+            result = vec4(plainBase * layer.rgb, 1.0) * base.a;
+        } else if (mixingMethod == 2) {
+            result = vec4(1.0 - (1.0 - plainBase) * (1.0 - layer.rgb), 1.0) * base.a;
+        } else if (mixingMethod == 3) {
+            result = base * (1.0 - min(glow, 1.0));
+        } else {
+            vec4 front = layer * base.a;
+            result = base * (1.0 - front.a) + front;
+        }
+        gl_FragColor = mix(base, result, opacity);
+    }
+    ]]></program>
+</effectDefinition>

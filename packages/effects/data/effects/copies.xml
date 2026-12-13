@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.copies" title="Copies" summary="Repeats the layer with progressive shift, turn, and scale; time-based copies trail where it was." family="copies" keywords="repeat" allowsOverdraw="true" maximumOverdraw="20">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="quantity" value="10" minimum="0" maximum="9999" increment="1" label="Quantity" />
+        <numeric key="timeBased" value="0" minimum="0" maximum="9999" increment="0.1" label="Time Based" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="tiltAngle" value="0.0" minimum="-1800.0" maximum="1800.0" label="Tilt Angle" valueKind="degrees" increment="0.1" />
+        <numeric key="sizeFactor" value="1.0" minimum="0" maximum="10.0" label="Size Factor" increment="0.01" />
+        <numeric key="opacity" value="1" minimum="0" maximum="1" increment="0.001" label="Opacity" valueKind="percentage" />
+    </settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float hashUnit(float seedValue) {
+    return fract(sin(seedValue * 12.9898 + 78.233) * 43758.5453123);
+}
+float sceneUnit() {
+    return screenSizePixels.y / max(sceneSizePixels.y, 1.0);
+}
+vec2 fragmentPoint() {
+    vec2 local = (layerUv - 0.5) * layerSizePixels;
+    return vec2(local.x, -local.y);
+}
+// Sample the layer as one copy centred at `centre` (layer pixels, y up),
+// turned by angleDeg and scaled by scaleFactor.
+vec4 fetchCopy(vec2 point, vec2 centre, float angleDeg, float scaleFactor) {
+    if (scaleFactor <= 0.0001) return vec4(0.0);
+    float radians = -angleDeg * 0.0174532925;
+    float c = cos(radians);
+    float s = sin(radians);
+    mat2 inverseTurn = mat2(c, s, -s, c);
+    vec2 local = inverseTurn * (point - centre) / scaleFactor;
+    if (any(greaterThan(abs(local), layerSizePixels))) return vec4(0.0);
+    vec2 uv = vec2(0.5) + vec2(local.x, -local.y)
+        / max(layerSizePixels, vec2(1.0));
+    return sampleTexture(sourceLayer.image,
+        (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy);
+}
+// Place a copy behind everything accumulated so far (index 0 stays on top).
+vec4 placeBehind(vec4 accumulated, vec4 copy) {
+    return accumulated + copy * (1.0 - accumulated.a);
+}
+
+void main() {
+    vec2 point = fragmentPoint();
+    float unit = sceneUnit();
+    float total = min(floor(quantity), 9999.0);
+    vec4 result = vec4(0.0);
+    for (int step = 0; step < 9999; step++) {
+        float index = float(step);
+        if (index >= total) break;
+        float u = total <= 1.0 ? 0.0 : index / (total - 1.0);
+        // Progressive transform from the original (index 0) to the last
+        // copy; timeBased pushes copies back along the layer velocity,
+        // standing in for where the layer was in earlier frames.
+        vec2 centre = shiftAmount * u * unit
+            - linearVelocity * (30.0 * timeBased * u);
+        vec4 copy = fetchCopy(point, centre, tiltAngle * u,
+                              mix(1.0, sizeFactor, u));
+        result = placeBehind(result, copy * mix(1.0, opacity, u));
+    }
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

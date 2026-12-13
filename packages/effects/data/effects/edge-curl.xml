@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-curl" title="Edge Curl" summary="Rolls the layer around an invisible cylinder starting from the chosen edge." family="warp" keywords="warp,bend">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="shiftAmount" value="0.5" minimum="-.5" maximum="1.5" label="Shift Amount" increment="0.001" />
+        <numeric key="radialReach" value="1.0" minimum="0.0" maximum="50." label="Radial Reach" increment="0.001" />
+        <choice key="curlStartingEdge" value="1" label="Curl Starting Edge">
+            <option label="Left Side" value="0" />
+            <option label="Right Side" value="1" />
+        </choice>
+        <choice key="heading" value="0" label="Heading">
+            <option label="Upward" value="0" />
+            <option label="Downward" value="1" />
+        </choice>
+        <numeric key="elongation" value="1.0" minimum=".01" maximum="50.0" label="Elongation" increment="0.001" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        void main() {
+            float fullTurn = 6.2831853072;
+            bool downward = heading == 1;
+            bool leftAnchored = curlStartingEdge == 0;
+            vec2 hub = vec2(shiftAmount,
+                downward ? -radialReach : 1.0 + radialReach);
+            float aspect = layerSizePixels.x / layerSizePixels.y;
+            vec2 spoke = layerUv - hub;
+            spoke.x *= aspect;
+            float spokeLength = sqrt(dot(spoke, spoke));
+            float turnShare = 0.5 - atan(spoke.x, spoke.y) / fullTurn;
+            float wrapLength = fullTurn * radialReach * elongation / aspect;
+            float edgeY = downward ? hub.y + radialReach
+                : hub.y - radialReach;
+            float arc = (downward ? mod(turnShare - 0.5, 1.0) : turnShare)
+                * wrapLength;
+            float alongX;
+            bool swapped;
+            if (downward) {
+                alongX = leftAnchored ? hub.x - arc
+                    : hub.x + wrapLength - arc;
+                swapped = leftAnchored ? layerUv.x < hub.x
+                    : layerUv.x > hub.x;
+                swapped = swapped || layerUv.y < edgeY;
+            } else {
+                alongX = leftAnchored ? hub.x - wrapLength + arc
+                    : hub.x + arc;
+                swapped = leftAnchored ? layerUv.x < hub.x
+                    : layerUv.x > hub.x;
+                swapped = swapped || layerUv.y > edgeY;
+            }
+            float lift = downward ? edgeY + spokeLength - radialReach
+                : edgeY - spokeLength + radialReach;
+            vec2 point = swapped ? vec2(alongX, lift) : layerUv;
+            vec2 inside = step(vec2(0.0), point) * step(point, vec2(1.0));
+            float keep = inside.x * inside.y
+                * step(radialReach, spokeLength);
+            vec2 at = (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+            vec4 image = sampleTexture(sourceLayer.image, at) * keep;
+            float rim = smoothstep(1.0 - 2.0 / layerSizePixels.y, 1.0,
+                1.0 - abs(radialReach - spokeLength));
+            gl_FragColor = guidesVisible
+                ? mix(image, vec4(0.2, 0.6, 0.9, 1.0), rim * 0.5) : image;
+        }
+]]></program>
+</effectDefinition>

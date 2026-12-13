@@ -1,0 +1,100 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.palette-colour-map" title="Palette Colour Map" summary="Every tone snaps to its closest match in a retro or custom palette of up to eight entries." family="colour-lab" keywords="colour,retro">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <choice key="colourPalette" value="1" label="Colour Palette">
+            <option label="CGA Green/Red/Yellow" value="0" />
+            <option label="CGA Cyan/Magenta/White" value="1" />
+            <option label="CGA Blue/Cyan/Magenta/White" value="10" />
+            <option label="EGA Palette" value="2" />
+            <option label="EGA Vibrant" value="3" />
+            <option label="Three-Bit RGB" value="4" />
+            <option label="Two-Bit Grey" value="5" />
+            <option label="Custom Three Colours" value="6" activates="colourSlot1,colourSlot2,colourSlot3,includeShadeColours" />
+            <option label="Custom Four Colours" value="7" activates="colourSlot1,colourSlot2,colourSlot3,colourSlot4,includeShadeColours" />
+            <option label="Custom Six Colours" value="8" activates="colourSlot1,colourSlot2,colourSlot3,colourSlot4,colourSlot5,colourSlot6,includeShadeColours" />
+            <option label="Custom Eight Colours" value="9" activates="colourSlot1,colourSlot2,colourSlot3,colourSlot4,colourSlot5,colourSlot6,colourSlot7,colourSlot8,includeShadeColours" />
+        </choice>
+        <numeric key="opacity" value="1" minimum="0" maximum="1" increment="0.01" label="Opacity" />
+        <color key="colourSlot1" value="#000000" label="Colour Slot 1" initiallyEnabled="false" />
+        <color key="colourSlot2" value="#5555FF" label="Colour Slot 2" initiallyEnabled="false" />
+        <color key="colourSlot3" value="#55FF55" label="Colour Slot 3" initiallyEnabled="false" />
+        <color key="colourSlot4" value="#55FFFF" label="Colour Slot 4" initiallyEnabled="false" />
+        <color key="colourSlot5" value="#FF5555" label="Colour Slot 5" initiallyEnabled="false" />
+        <color key="colourSlot6" value="#FF55FF" label="Colour Slot 6" initiallyEnabled="false" />
+        <color key="colourSlot7" value="#FFFF55" label="Colour Slot 7" initiallyEnabled="false" />
+        <color key="colourSlot8" value="#FFFFFF" label="Colour Slot 8" initiallyEnabled="false" />
+        <toggle key="includeShadeColours" value="false" label="Include Shade Colours" initiallyEnabled="false" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec3 bitColour(int index, float low, float high) {
+    float fi = float(index);
+    vec3 bits = vec3(mod(floor(fi / 4.0), 2.0), mod(floor(fi / 2.0), 2.0), mod(fi, 2.0));
+    return vec3(low) + bits * (high - low);
+}
+void main() {
+    vec4 original = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = original.rgb / max(original.a, 0.0001);
+    vec3 palette[16];
+    int count = 4;
+    if (colourPalette == 0 || colourPalette == 1 || colourPalette == 10) {
+        palette[0] = colourPalette == 10 ? vec3(0.333, 0.333, 1.0) : vec3(0.0);
+        palette[1] = colourPalette == 0 ? vec3(0.333, 1.0, 0.333) : vec3(0.333, 1.0, 1.0);
+        palette[2] = colourPalette == 0 ? vec3(1.0, 0.333, 0.333) : vec3(1.0, 0.333, 1.0);
+        palette[3] = colourPalette == 0 ? vec3(1.0, 1.0, 0.333) : vec3(1.0);
+    } else if (colourPalette == 2 || colourPalette == 3) {
+        count = 16;
+        for (int i = 0; i < 16; i++) {
+            palette[i] = i < 8 ? bitColour(i, 0.0, 0.667) : bitColour(i, 0.333, 1.0);
+        }
+        palette[6] = vec3(0.667, 0.333, 0.0);
+        if (colourPalette == 3) {
+            palette[3] = vec3(0.333, 0.667, 1.0);
+            palette[6] = vec3(0.333, 0.667, 0.0);
+        }
+    } else if (colourPalette == 4) {
+        count = 8;
+        palette[0] = vec3(0.0);
+        for (int i = 1; i < 8; i++) palette[i] = bitColour(i, 0.333, 1.0);
+    } else if (colourPalette == 5) {
+        palette[0] = vec3(0.0);
+        palette[1] = vec3(0.333);
+        palette[2] = vec3(0.667);
+        palette[3] = vec3(1.0);
+    } else {
+        vec3 slots[8];
+        slots[0] = colourSlot1.rgb; slots[1] = colourSlot2.rgb;
+        slots[2] = colourSlot3.rgb; slots[3] = colourSlot4.rgb;
+        slots[4] = colourSlot5.rgb; slots[5] = colourSlot6.rgb;
+        slots[6] = colourSlot7.rgb; slots[7] = colourSlot8.rgb;
+        int base = colourPalette == 6 ? 3 : colourPalette == 7 ? 4 : colourPalette == 8 ? 6 : 8;
+        for (int i = 0; i < 8; i++) {
+            if (i < base) palette[i] = slots[i];
+        }
+        count = base;
+        if (includeShadeColours) {
+            if (colourPalette == 6) {
+                palette[3] = vec3(0.0);
+                palette[4] = colourSlot1.rgb * 0.667;
+                palette[5] = colourSlot2.rgb * 0.667;
+                count = 6;
+            } else {
+                for (int i = 0; i < 8; i++) {
+                    if (i < base) palette[base + i] = slots[i] * 0.667;
+                }
+                count = base * 2;
+            }
+        }
+    }
+    vec3 best = palette[0];
+    float bestDistance = 100.0;
+    for (int i = 0; i < 16; i++) {
+        if (i >= count) break;
+        vec3 gap = palette[i] - straight;
+        float dist = dot(gap, gap);
+        if (dist < bestDistance) { bestDistance = dist; best = palette[i]; }
+    }
+    gl_FragColor = mix(original, vec4(best, 1.0) * original.a, opacity);
+}
+]]></program>
+</effectDefinition>

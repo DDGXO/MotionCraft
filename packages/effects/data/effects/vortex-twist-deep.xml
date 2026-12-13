@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.vortex-twist-deep" title="Vortex Twist Deep" summary="Vortex strongest near the centre point, weakening toward the edge of its reach." family="warp" keywords="distort,fun">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="middlePoint" label="Middle Point" />
+    <numeric key="effectPower" value="0.1" minimum="-0.5" maximum="0.5" label="Effect Power" increment="0.001" />
+    <numeric key="radialReach" value="0.3" minimum="0.0" maximum="0.8" label="Radial Reach" increment="0.01" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    vec2 swirlSpoke(vec2 spoke) {
+      float radius = sqrt(dot(spoke, spoke));
+      if (radius >= radialReach) return spoke;
+      float closeness = 1.0 - radius / radialReach;
+      float weight = effectPower <= 0.5 ? effectPower * 2.0
+        : 1.0 - (effectPower - 0.5) * 2.0;
+      float turn = closeness * closeness * weight * 8.0 * 3.14159;
+      vec2 basis = vec2(cos(turn), sin(turn));
+      return vec2(dot(spoke, vec2(basis.x, -basis.y)),
+        dot(spoke, vec2(basis.y, basis.x)));
+    }
+
+    void main() {
+      vec2 centrePixels = layerCenterPixels
+        + middlePoint * vec2(1.0, -1.0);
+      centrePixels.y = screenSizePixels.y - centrePixels.y;
+      vec2 centre = centrePixels / screenSizePixels;
+      vec2 stretch = screenSizePixels.y > screenSizePixels.x
+        ? vec2(1.0, screenSizePixels.y / screenSizePixels.x)
+        : vec2(screenSizePixels.x / screenSizePixels.y, 1.0);
+      vec2 spoke = (screenUv - centre) * stretch;
+      vec2 at = centre + swirlSpoke(spoke) / stretch;
+      gl_FragColor = sampleTexture(sourceLayer.image, at);
+    }
+]]></program>
+</effectDefinition>

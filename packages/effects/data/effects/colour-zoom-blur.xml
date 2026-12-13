@@ -1,0 +1,68 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-zoom-blur" title="Colour Zoom Blur" summary="Streaks pixels outward from a focus point with rainbow weighting along each trail." family="soft-focus" keywords="blur">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="effectPower" value="0.15" minimum="0.0" maximum="2.0" increment="0.01" label="Effect Power" />
+        <toggle key="adaptiveSampling" value="true" label="Adaptive Sampling" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+// Rainbow weighting along the radial segment, built from channel ramps.
+vec4 spectrumKnot(int index) {
+  if (index <= 0) return vec4(0.2, 0.0, 0.0, 1.0);
+  if (index == 1) return vec4(0.3, 0.0, 0.0, 1.0);
+  if (index == 2) return vec4(0.5, 0.3333, 0.0, 1.0);
+  if (index == 3) return vec4(0.0, 0.33333, 0.0, 1.0);
+  if (index == 4) return vec4(0.0, 0.33333, 0.5, 1.0);
+  if (index == 5) return vec4(0.0, 0.0, 0.3, 1.0);
+  return vec4(0.0, 0.0, 0.2, 1.0);
+}
+vec4 spectrumAt(float u) {
+  float scaled = min(u * 7.0, 6.0);
+  int lower = int(scaled);
+  return mix(spectrumKnot(lower), spectrumKnot(lower + 1), fract(scaled));
+}
+void main() {
+  vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+  vec2 focusLayer = vec2(0.5 + middlePoint.x / 500.0, 0.5 - middlePoint.y / 500.0);
+  vec2 focusScreen = layerPointToScreen(focusLayer);
+  vec2 radial = screenUv - focusScreen;
+  float focusDistance = length(layerUv - focusLayer);
+  float reach = length(effectPower * 0.5 / texel)
+    * (adaptiveSampling ? focusDistance
+                        : smoothstep(0.0, length(texel) * 5.0, focusDistance));
+  int taps = int(clamp(reach, 7.01, 100.01));
+  vec2 halfSpan = normalize(radial) * texel * reach * 0.5;
+  halfSpan *= screenSizePixels.y > screenSizePixels.x
+    ? vec2(screenSizePixels.x / screenSizePixels.y, 1.0)
+    : vec2(1.0, screenSizePixels.y / screenSizePixels.x);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = float(i) / float(taps);
+    vec2 at = screenUv - halfSpan * (u * 2.0 - 1.0);
+    acc += sampleTexture(sourceLayer.image, at) * spectrumAt(u);
+  }
+  acc.a /= float(taps);
+  acc.rgb /= float(taps) / 7.0;
+  gl_FragColor = acc;
+}
+]]></program>
+</effectDefinition>

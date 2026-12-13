@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.gradient-sweep-overlay" title="Gradient Sweep Overlay" summary="Two-colour gradient over the layer: straight, circular, or sweeping like a clock hand." family="colour-lab" keywords="colour,gradient">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<color key="colourSlot1" value="#EE5533" label="Colour Slot 1" />
+<color key="colourSlot2" value="#FFEE88" label="Colour Slot 2" />
+<numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+<vector2 key="shiftAmount" label="Shift Amount" />
+<numeric key="sizeFactor" value="1.0" minimum="0.1" maximum="10.0" label="Size Factor" increment="0.01" />
+<numeric key="opacity" value="0.75" minimum="0.0" maximum="1.0" increment="0.001" label="Opacity" valueKind="percentage" />
+<choice key="gradtype" value="0">
+<option label="Straight Line" value="0" />
+<option label="Radial Direction" value="1" />
+<option label="Sweep Angle" value="2" />
+</choice>
+<choice key="mixingMethod" label="Mixing Method">
+<option label="Standard" value="0" />
+<option label="Multiply Amount" value="1" />
+<option label="Screen Blend" value="2" />
+</choice>
+</settings>
+<program programKind="fragment"><![CDATA[
+float gradientField(vec2 point) {
+    vec2 centred = point - 0.5;
+    if (gradtype == 1) return length(centred) * 2.0;
+    if (gradtype == 2) return fract(atan(centred.x, centred.y) / 6.2831853 + 1.0);
+    return point.x;
+}
+vec3 blendGradient(vec3 straight, vec3 gradRgb) {
+    if (mixingMethod == 1) return straight * gradRgb;
+    if (mixingMethod == 2) return straight + gradRgb - straight * gradRgb;
+    return gradRgb;
+}
+vec2 turnedPoint(vec2 local, float angle) {
+    mat2 turn = mat2(sin(angle), cos(angle), -cos(angle), sin(angle));
+    return turn * local + 0.5;
+}
+
+void main() {
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    vec2 local = (layerUv - 0.5 - shiftAmount * vec2(1.0, -1.0) / 500.0) / sizeFactor;
+    vec2 point = turnedPoint(local, tiltAngle * 0.0174533);
+    vec4 grad = mix(colourSlot1, colourSlot2, clamp(gradientField(point), 0.0, 1.0));
+    vec3 straight = base.rgb / max(base.a, 0.00001);
+    vec3 chosen = blendGradient(straight, grad.rgb);
+    gl_FragColor = mix(base, vec4(chosen, 1.0) * base.a, opacity * grad.a);
+}
+]]></program>
+</effectDefinition>

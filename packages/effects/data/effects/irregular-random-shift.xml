@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.irregular-random-shift" title="Irregular Random Shift" summary="Drifts the layer position smoothly at random, following simplex noise with scatter." family="motion" keywords="transform,shake,linked,camera">
+    <settings>
+        <numeric key="vectorMagnitude" minimum="0" maximum="2000" increment="1" value="50" label="Vector Magnitude" />
+        <numeric key="patternEvolution" minimum="0" maximum="2000" increment="0.01" value="0" label="Pattern Evolution" />
+        <numeric key="randomSeed" minimum="0" maximum="5" increment="0.01" value="0" label="Random Seed" />
+        <numeric key="scatterAmount" minimum="0" maximum="2" increment="0.01" value="0.5" label="Scatter Amount" valueKind="percentage" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const place = layer.transform.location;
+  const seed = settings.randomSeed;
+  const origin = {
+    x: place.x * settings.scatterAmount / 50,
+    y: place.y * settings.scatterAmount / 500,
+  };
+  const drift = settings.patternEvolution;
+  const probe = (x, y, z) =>
+    motioncraftScript.simplexNoise(x, y, z) * settings.vectorMagnitude;
+  place.x += probe(origin.x + seed * 54623.245, origin.y,
+    drift + seed * 49235.319798);
+  place.y += probe(origin.x, origin.y + seed * 8723.5647,
+    drift + 7468.329 + seed * 19337.940385);
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.parent-link-helper" title="Parent Link Helper" summary="Sets how a child layer inherits parent scale and rotation, automatic rotation included." keywords="transform,utility,linked" family="utility">
+    <settings>
+        <choice key="sizeFactor" value="0" label="Scale">
+            <option label="Normal" value="0" />
+            <option label="Locked" value="1" />
+            <option label="Weighted" value="2" activates="sizeWeight" />
+        </choice>
+        <choice key="turnAngle" value="0" label="Rotation">
+            <option label="Normal" value="0" />
+            <option label="Locked" value="1" />
+            <option label="Weighted" value="2" activates="turnWeight" />
+        </choice>
+        <numeric key="sizeWeight" value="1.0" minimum="-1000.0" maximum="1000.0" increment="0.001" label="Scale Weight" valueKind="percentage" initiallyEnabled="false" />
+        <numeric key="turnWeight" value="1.0" minimum="-1000.0" maximum="1000.0" increment="0.01" label="Rotation Weight" valueKind="percentage" initiallyEnabled="false" />
+        <choice key="automaticRotation" value="0" label="Automatic Rotation">
+            <option label="Off" value="0" />
+            <option label="X Axis" value="1" activates="radialReachAdjustment" />
+            <option label="Y Axis" value="2" activates="radialReachAdjustment" />
+        </choice>
+        <numeric key="radialReachAdjustment" value="0.0" minimum="-1000.0" maximum="1000.0" increment="0.1" label="Radius Adjust" initiallyEnabled="false" />
+    </settings>
+</effectDefinition>

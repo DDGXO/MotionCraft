@@ -1,0 +1,51 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local environment
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Internal working notes (not part of the public repository)
+docs/internal/
+experimenignore
+
+# User data and installed addons
+data/storage/
+addon/installed/
+
+# Archives and backups
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.bak
+*.backup
+*.orig
+
+# Test and scratch output
+test-output/
+test-results/
+tmp/
+temp/
+*.log
+*.wav
+
+# Screenshots and downloads
+screenshots/
+downloads/
+screenshot*.png
+screenshot*.jpg
+screenshot*.jpeg
+screenshot*.webp
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.mp4
+/*.download

@@ -1,0 +1,174 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.box-volume" title="Box Volume" summary="Wraps the layer texture around a solid block that can be turned, lit, and given gloss and reflection." family="depth" keywords="3d,shape,lighting" allowsOverdraw="true" maximumOverdraw="0.2">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <rotation key="facing" label="Facing" />
+        <vector3 key="turnAngle" label="Turn Angle" valueKind="rotationAngles" />
+        <numeric key="horizontalSize" value="1.0" minimum="0.01" maximum="10" label="Horizontal Size" increment="0.001" />
+        <numeric key="verticalSize" value="3.0" minimum="0.01" maximum="10" label="Vertical Size" increment="0.001" />
+        <numeric key="depthAmount" value="1.0" minimum="0.01" maximum="10" label="Depth Amount" increment="0.001" />
+        <numeric key="softening" value="0" minimum="0" maximum="5.0" label="Softening" increment="0.001" />
+        <vector3 key="placement" value="0.,100.,600." label="Placement" increment="0.01" />
+        <numeric key="sizeFactor" value="1.0" minimum="0" maximum="10.0" label="Size Factor" increment="0.01" />
+        <choice key="surfaceShading" value="1" label="Surface Shading">
+            <option label="Flat Shading" value="0" />
+            <option label="Point Lighting" value="1" />
+            <option label="Directional Lighting" value="2" />
+            <option label="Depth Image" value="3" />
+            <option label="Normal Image" value="4" />
+            <option label="Normal and Depth Images" value="5" />
+        </choice>
+        <numeric key="forceLevel" value="1.0" minimum="0" maximum="2" increment="0.001" label="Force Level" valueKind="percentage" />
+        <numeric key="glossLevel" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+        <numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="150.0" label="Highlight Strength" increment="0.5" />
+        <numeric key="ambientLight" value="0.1" minimum="0.0" maximum="1.0" label="Ambient Light" increment="0.01" />
+        <color key="chosenColour" value="#FFFFFF" label="Chosen Colour" />
+        <vector2 key="heading" value="75,-75" label="Heading" />
+        <numeric key="heightAngle" value="100" minimum="-100" maximum="800" label="Height Angle" increment="0.5" />
+        <toggle key="reflection" value="false" label="Reflection" />
+        <toggle key="elongation" value="false" label="Elongation" />
+        <numeric key="horizontalRepeats" value="1" minimum="0.01" maximum="20.0" increment="0.01" label="Horizontal Repeats" />
+        <numeric key="verticalRepeats" value="1" minimum="0.01" maximum="20.0" increment="0.01" label="Vertical Repeats" />
+        <numeric key="tiltAngle" value="0.0" minimum="-3600" maximum="3600" label="Tilt Angle" increment="0.1" valueKind="degrees" />
+        <numeric key="trimAmount" value="1" minimum="0.01" maximum="2.0" label="Trim Amount" increment="0.001" />
+        <numeric key="twirlAmount" value="0.0" minimum="-3600" maximum="3600" label="Twirl Amount" increment="0.1" valueKind="degrees" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <range key="calculationPrecision" value="60" minimum="10" maximum="200" label="Calculation Precision" valueKind="wholeNumber" increment="1" />
+    </settings>
+    <program programKind="vertex" precisionLevel="high"><![CDATA[
+varying mat4 worldToLocal;
+vec4 quatAxis(vec3 axis, float angle) {
+  return vec4(axis * sin(angle * 0.5), cos(angle * 0.5));
+}
+vec4 quatCompose(vec4 a, vec4 b) {
+  return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz),
+              a.w * b.w - dot(a.xyz, b.xyz));
+}
+mat4 quatMatrix(vec4 q) {
+  float xx = q.x * q.x; float yy = q.y * q.y; float zz = q.z * q.z;
+  float xy = q.x * q.y; float xz = q.x * q.z; float yz = q.y * q.z;
+  float wx = q.w * q.x; float wy = q.w * q.y; float wz = q.w * q.z;
+  return mat4(1.0 - 2.0 * (yy + zz), 2.0 * (xy + wz), 2.0 * (xz - wy), 0.0,
+              2.0 * (xy - wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz + wx), 0.0,
+              2.0 * (xz + wy), 2.0 * (yz - wx), 1.0 - 2.0 * (xx + yy), 0.0,
+              0.0, 0.0, 0.0, 1.0);
+}
+void main() {
+  initializeVertexOutput();
+  vec3 turns = turnAngle * 0.0174533 * vec3(-1.0, -1.0, 1.0);
+  vec4 q = quatCompose(quatAxis(vec3(0.0, 0.0, 1.0), turns.z),
+           quatCompose(quatAxis(vec3(1.0, 0.0, 0.0), turns.x),
+                       quatAxis(vec3(0.0, 1.0, 0.0), turns.y)));
+  worldToLocal = facing * quatMatrix(q);
+}
+]]></program>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+varying mat4 worldToLocal;
+vec3 shapeCentre() { return placement / 100.0; }
+vec3 toLocal(vec3 worldPoint) {
+  return (vec4(worldPoint - shapeCentre(), 1.0) * worldToLocal).xyz;
+}
+vec3 normalToLocal(vec3 worldNormal) {
+  return (vec4(worldNormal, 0.0) * worldToLocal).xyz;
+}
+
+float roundedBox(vec3 p, vec3 halfSize) {
+  vec3 outside = abs(p) - halfSize;
+  return length(max(outside, 0.0))
+       + min(max(outside.x, max(outside.y, outside.z)), 0.0);
+}
+
+float sceneDistance(vec3 point) {
+  vec3 local = toLocal(point);
+  vec3 halfSize = vec3(horizontalSize, verticalSize, depthAmount) - softening;
+  return roundedBox(local, halfSize) - softening;
+}
+
+float marchRay(vec3 origin, vec3 direction) {
+  float travelled = 0.0;
+  for (int step = 0; step < int(calculationPrecision); step++) {
+    float gap = sceneDistance(origin + direction * travelled);
+    travelled += gap;
+    if (gap < 0.00001 || travelled > 1000.0) break;
+  }
+  return travelled;
+}
+vec3 surfaceNormal(vec3 point) {
+  float e = 0.01;
+  vec3 gradient =
+      vec3(1.0, -1.0, -1.0) * sceneDistance(point + vec3(e, -e, -e))
+    + vec3(-1.0, -1.0, 1.0) * sceneDistance(point + vec3(-e, -e, e))
+    + vec3(-1.0, 1.0, -1.0) * sceneDistance(point + vec3(-e, e, -e))
+    + vec3(1.0, 1.0, 1.0) * sceneDistance(point + vec3(e, e, e));
+  return normalize(gradient);
+}
+vec4 shadeSurface(vec4 texel, vec3 point, vec3 normal, float travelled) {
+  float fade = smoothstep(30.0, 9.0, travelled) * smoothstep(0.3, 0.2, normal.z);
+  if (surfaceShading == 0) return texel * fade;
+  if (surfaceShading >= 3) {
+    float span = max(max(horizontalSize, verticalSize), depthAmount) * 2.5;
+    float depth01 = 1.0 - ((travelled - shapeCentre().z + span * 0.5) / span);
+    vec3 rgb = surfaceShading == 3 ? vec3(depth01)
+             : surfaceShading == 4 ? normal * 0.5 + 0.5
+                                   : (normal * 0.5 + 0.5) * depth01;
+    return vec4(rgb, 1.0) * fade;
+  }
+  vec3 lamp = vec3(heading.x * 0.5, -heading.y * 0.5, -heightAngle * 2.0);
+  float lit = dot(normal, normalize(surfaceShading == 2 ? lamp : lamp - point));
+  vec3 rgb = texel.rgb * (ambientLight
+             + chosenColour.rgb * lit * (1.0 - ambientLight)) * forceLevel;
+  rgb = mix(rgb * (1.0 - glossLevel * 0.1), vec3(1.0),
+            glossLevel * pow(lit, highlightStrength));
+  return vec4(rgb, texel.a) * fade;
+}
+vec2 spinUv(vec2 v, float degrees) {
+  float a = degrees * 0.0174533;
+  float c = cos(a); float s = sin(a);
+  return vec2(v.x * c + v.y * s, v.y * c - v.x * s);
+}
+
+vec2 adjustUv(vec2 uv) {
+  uv = spinUv(uv, tiltAngle) + shiftAmount / 1000.0;
+  uv *= vec2(horizontalRepeats, verticalRepeats);
+  uv = reflection ? abs(mod(uv, 2.0) - 1.0) : mod(uv, 1.0);
+  uv = (uv - 0.5) * (1.0 - 5.0 / screenSizePixels) * trimAmount;
+  return spinUv(uv, twirlAmount) + 0.5;
+}
+
+void main() {
+  vec2 plane = layerUv - 0.5;
+  plane.x *= layerSizePixels.x / layerSizePixels.y;
+  plane /= sizeFactor;
+  vec3 origin = vec3(0.0, 1.0, -1.0);
+  vec3 direction = normalize(vec3(plane, 1.0));
+  float travelled = marchRay(origin, direction);
+  vec3 hit = origin + direction * travelled;
+  vec3 worldNormal = surfaceNormal(hit);
+  vec3 localNormal = normalToLocal(worldNormal);
+  vec3 local = toLocal(hit);
+  
+  vec3 unit = local;
+  if (elongation) unit /= vec3(horizontalSize, verticalSize, depthAmount);
+  vec2 texUv = vec2(0.0);
+  float faceVisible = 1.0;
+  vec3 axisWeight = abs(localNormal);
+  if (axisWeight.x > 0.5) {
+    texUv = (unit.zy + 1.0) * 0.5;
+    if (localNormal.x < 0.0) texUv.x = 1.0 - texUv.x;
+    faceVisible = (verticalSize < 0.0105 || depthAmount < 0.0105) ? 0.0 : 1.0;
+  } else if (axisWeight.y > 0.5) {
+    texUv = (unit.xz + 1.0) * 0.5;
+    if (localNormal.y < 0.0) { texUv = 1.0 - texUv; texUv.x = 1.0 - texUv.x; }
+    faceVisible = (horizontalSize < 0.0105 || depthAmount < 0.0105) ? 0.0 : 1.0;
+  } else if (axisWeight.z > 0.5) {
+    texUv = (unit.xy + 1.0) * 0.5;
+    if (localNormal.z > 0.0) texUv.x = 1.0 - texUv.x;
+    faceVisible = (horizontalSize < 0.0105 || verticalSize < 0.0105) ? 0.0 : 1.0;
+  }
+
+  vec4 texel = sampleTexture(sourceLayer.image,
+    (vec4(adjustUv(texUv), 0.0, 1.0) * layerToScreenMatrix).xy);
+  gl_FragColor = shadeSurface(texel, hit, worldNormal, travelled) * faceVisible;
+}
+]]></program>
+</effectDefinition>

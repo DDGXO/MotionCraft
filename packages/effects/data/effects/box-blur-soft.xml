@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.box-blur-soft" title="Box Blur Soft" summary="Shrinks the layer first, then averages symmetric taps across and down for a quick, soft result." family="soft-focus" allowsOverdraw="true" maximumOverdraw="0.1" keywords="blur">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="downsampleBuffer1" sourceKind="passBuffer" downscaleFactor="2" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" downscaleFactor="2" />
+        <numeric key="effectPower" value="0.15" minimum="0.0" maximum="2.0" label="Effect Power" increment="0.001" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="downsampleBuffer1" />
+        <renderPass writesTo="horizontalBlurBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+void main() {
+  if (effectPower <= 0.0001 || passNumber == 0) {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+    return;
+  }
+  float reach = effectPower / 10.0;
+  bool across = passNumber == 1;
+  vec2 dims = across ? downsampleBuffer1.dimensions : horizontalBlurBuffer.dimensions;
+  vec2 texel = 1.0 / textureSizeOf(dims);
+  float spanPixels = reach / (across ? texel.x : texel.y);
+  int halfTaps = int(clamp(abs(spanPixels), 2.01, 150.01));
+  vec2 halfSpan = across ? vec2(reach, 0.0) : vec2(0.0, reach);
+  // symmetric midpoint taps plus the centre tap, weights all equal
+  vec4 acc = across ? sampleTexture(downsampleBuffer1.image, screenUv)
+                    : sampleTexture(horizontalBlurBuffer.image, screenUv);
+  for (int i = 1; i < halfTaps; i++) {
+    vec2 off = halfSpan * (float(i) / float(halfTaps - 1));
+    if (across) {
+      acc += sampleTexture(downsampleBuffer1.image, screenUv + off);
+      acc += sampleTexture(downsampleBuffer1.image, screenUv - off);
+    } else {
+      acc += sampleTexture(horizontalBlurBuffer.image, screenUv + off);
+      acc += sampleTexture(horizontalBlurBuffer.image, screenUv - off);
+    }
+  }
+  gl_FragColor = acc / float(halfTaps * 2 - 1);
+}
+]]></program>
+</effectDefinition>

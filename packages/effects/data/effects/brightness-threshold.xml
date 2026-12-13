@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.brightness-threshold" title="Brightness Threshold" summary="Splits the picture into black and white at a brightness cutoff, with optional soft edges and reversal." family="tone" keywords="colour,glitch">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="cutoffLevel" value="0.4" minimum="0.0" maximum="1.0" label="Cutoff Level" />
+    <numeric key="edgeSoftness" value="0.0" minimum="0.0" maximum="1.0" label="Edge Softness" />
+    <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    <choice key="mixingMethod" value="0" label="Mixing Method">
+      <option label="Standard" value="0" />
+      <option label="Multiply Amount" value="1" />
+      <option label="Screen Blend" value="2" />
+    </choice>
+  </settings>
+  <program programKind="fragment"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+    float level = dot(origin.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float halfEdge = max(0.00196, min(edgeSoftness * 0.25, abs(0.5 - cutoffLevel)));
+    float centre = 0.5 + (cutoffLevel - 0.5) * (1.003 + 2.0 * halfEdge);
+    float mask = ramp(centre - halfEdge, centre + halfEdge, level);
+    if (reverseOutput) mask = 1.0 - mask;
+    vec3 colour = vec3(mask);
+    if (mixingMethod == 1) colour = origin.rgb * mask;
+    else if (mixingMethod == 2) colour = origin.rgb + mask - origin.rgb * mask;
+    gl_FragColor = vec4(colour, origin.a);
+}
+]]></program>
+</effectDefinition>

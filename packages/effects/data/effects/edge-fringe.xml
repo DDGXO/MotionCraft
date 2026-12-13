@@ -1,0 +1,95 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-fringe" title="Edge Fringe" family="cutout" keywords="key,masking,mask" summary="Edge band hue shifted to cancel leftover background colour, chosen colours exempted.">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <numeric key="edgeDimensions" value="5.0" minimum="0.0" maximum="200.0" label="Edge Dimensions" />
+        <numeric key="edgeSoftness" value="0.5" minimum="0.0" maximum="1.0" label="Edge Softness" valueKind="percentage" />
+        <color key="chosenColour" value="#DD7755" label="Chosen Colour" />
+        <numeric key="cutoffLevel" value="0.0" minimum="0.0" maximum="1.0" increment="0.0002" label="Cutoff Level" />
+        <color key="chosenColour2" value="#DD7755" label="Chosen Colour" />
+        <numeric key="cutoffLevel2" value="0.0" minimum="0.0" maximum="1.0" increment="0.0002" label="Cutoff Level" />
+        <color key="chosenColour3" value="#DD7755" label="Chosen Colour" />
+        <numeric key="cutoffLevel3" value="0.0" minimum="0.0" maximum="1.0" increment="0.0002" label="Cutoff Level" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="horizontalDistanceBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+// Alpha below one 8-bit step counts as empty. Distances are
+// stored in sixteenths of a pixel, capped at the search limit.
+const float EMPTY_ALPHA = 1.0 / 255.0;
+const float DISTANCE_CAP = 400.0;
+vec2 encodeDistance(float d) {
+    float scaled = min(d, DISTANCE_CAP) * 16.0;
+    float high = floor(scaled / 256.0);
+    float low = scaled - high * 256.0;
+    return vec2(high / 255.0, low / 255.0);
+}
+float decodeDistance(vec2 packed) {
+    return (packed.x * 255.0 * 256.0 + packed.y * 255.0) / 16.0;
+}
+float holdFromDistance(float inner, float range) {
+    if (range <= 0.0) return 1.0;
+    float start = (1.0 - 1.5 / range) * (1.0 - edgeSoftness);
+    float t = clamp((inner / range - start) / (1.0 - start), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+float exceptGate(vec2 layerChroma, vec3 exceptColour, float threshold) {
+    vec2 gap = splitColour(exceptColour).yz - layerChroma;
+    float dist = sqrt(dot(gap, gap));
+    if (threshold <= 0.0) return dist > 0.0 ? 1.0 : 0.0;
+    float t = clamp(dist / threshold, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+void main() {
+    vec2 size = textureSizeOf(sourceLayer.dimensions);
+    int limit = max(1, int(edgeDimensions));
+    if (passNumber == 0) {
+        float nearFill = edgeDimensions * 2.0;
+        float nearEmpty = edgeDimensions * 2.0;
+        for (int i = -limit; i < limit; i++) {
+            float a = sampleTexture(sourceLayer.image,
+                screenUv + vec2(float(i) / size.x, 0.0)).a;
+            float dist = abs(float(i));
+            nearFill = min(nearFill, a > 0.0 ? dist : edgeDimensions * 2.0);
+            nearEmpty = min(nearEmpty, a < EMPTY_ALPHA ? dist : edgeDimensions * 2.0);
+        }
+        gl_FragColor = vec4(encodeDistance(nearFill), encodeDistance(nearEmpty));
+        return;
+    }
+    float bestSquared = DISTANCE_CAP * DISTANCE_CAP
+            + float(limit * limit) + 1.0;
+    for (int i = -limit; i < limit; i++) {
+        vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+            screenUv + vec2(0.0, float(i) / size.y));
+        float horizontal = decodeDistance(stored.ba);
+        bestSquared = min(bestSquared, horizontal * horizontal + float(i * i));
+    }
+    vec4 original = sampleTexture(sourceLayer.image, screenUv);
+    float band = edgeDimensions > 0.0
+        ? 1.0 - holdFromDistance(sqrt(bestSquared), edgeDimensions) : 0.0;
+    vec3 layerParts = splitColour(original.rgb);
+    vec3 backgroundParts = splitColour(sampleTexture(compositionLayer.image, screenUv).rgb);
+    float allow = exceptGate(layerParts.yz, chosenColour.rgb, cutoffLevel)
+                * exceptGate(layerParts.yz, chosenColour2.rgb, cutoffLevel2)
+                * exceptGate(layerParts.yz, chosenColour3.rgb, cutoffLevel3);
+    vec2 mixedChroma = mix(layerParts.yz, backgroundParts.yz, band * original.a * allow);
+    gl_FragColor = vec4(joinColour(vec3(layerParts.x, mixedChroma)), original.a);
+}
+]]></program>
+</effectDefinition>

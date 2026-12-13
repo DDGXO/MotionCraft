@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.line" title="Line" summary="Straight open segment joining two endpoint positions.">
+  <settings>
+    <vector2 key="pointNumber1" label="Point Number 1" value="-100,100" />
+    <vector2 key="pointNumber2" label="Point Number 2" value="100,-100" />
+  </settings>
+  <anchor key="p1" setting="pointNumber1" anchorKind="plane" marker="dotMarker" />
+  <anchor key="p2" setting="pointNumber2" anchorKind="plane" marker="hollowDot" />
+  <behavior language="javascript"><![CDATA[
+    // Endpoints are fetched by their numbered setting names.
+    const endpoint = (settings, index) => settings["pointNumber" + index];
+    function buildAnchors(settings) {
+      return Object.fromEntries([1, 2].map((index) => ["p" + index, endpoint(settings, index)]));
+    }
+    function buildOutline(settings) {
+      const points = [1, 2].map((index) => {
+        const { x, y } = endpoint(settings, index);
+        return [x, y];
+      });
+      return [...points, { closed: false }];
+    }
+  ]]></behavior>
+</shapeDefinition>

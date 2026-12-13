@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.brightness-key-combine" title="Brightness Key Combine" summary="Keeps only the brightness range between the lower and upper levels, with softened edges and optional reversal." family="cutout" keywords="masking,mask,key,compositing,glitch">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="lowerLevel" value="0" minimum="0" maximum="1" increment="0.001" label="Lower Level" />
+        <numeric key="upperLevel" value="1" minimum="0" maximum="1" increment="0.001" label="Upper Level" />
+        <numeric key="edgeSoftness" value="0.05" minimum="0" maximum="1" increment="0.001" label="Edge Softness" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+        <toggle key="weightedRGBMix" value="true" label="Weighted RGB Mix" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    vec4 source = sampleTexture(sourceLayer.image, screenUv);
+    vec3 weights = weightedRGBMix ? vec3(0.2126, 0.7152, 0.0722)
+                                  : vec3(0.3333, 0.3334, 0.3333);
+    float level = dot(source.rgb, weights);
+    float soft = max(edgeSoftness, 0.00001);
+    float bottomTip = lowerLevel * (1.0 + edgeSoftness) - 0.001;
+    float topTip = upperLevel * (1.0 + edgeSoftness) - edgeSoftness + 0.001;
+    float alpha = min(ramp(bottomTip - soft, bottomTip, level),
+                      1.0 - ramp(topTip, topTip + soft, level));
+    if (reverseOutput) alpha = 1.0 - alpha;
+    gl_FragColor = source * alpha;
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.colour-replacement" title="Colour Replacement" summary="Swaps pixels near a target colour for a new colour, optionally keeping their original brightness." family="colour-lab" keywords="colour">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color key="colourToReplace" value="#FF0000" label="Colour to Replace" />
+        <color key="replacementColour" value="#0000FF" label="Replacement Colour" />
+        <numeric key="cutoffLevel" value=".25" minimum="0.0" maximum="4.0" increment="0.01" label="Cutoff Level" valueKind="percentage" />
+        <numeric key="edgeSoftness" value=".25" minimum="0.0" maximum="2.0" increment="0.01" label="Edge Softness" valueKind="percentage" />
+        <numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+        <toggle key="keepBrightness" label="Keep Brightness" value="false" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var picking = frame.selected && frame.editMode == "eyedropper-drag";
+    layer.programVariants = picking ? [1] : [0];
+    return layer;
+}
+]]></behavior>
+    <program programKind="fragment" variant="1"><![CDATA[
+void main() {
+    gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+}
+]]></program>
+    <program programKind="fragment" variant="0" precisionLevel="high"><![CDATA[
+float ramp(float edge0, float edge1, float x) {
+    if (edge0 == edge1) return x < edge0 ? 0.0 : 1.0;
+    float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = pixel.rgb / max(pixel.a, 0.00001);
+    vec3 straightParts = splitColour(straight);
+    vec3 gap = splitColour(colourToReplace.rgb) - straightParts;
+    float distanceValue = sqrt(0.25 * gap.x * gap.x + 16.0 * dot(gap.yz, gap.yz));
+    float soft = max(edgeSoftness, 0.0005);
+    float top = min(cutoffLevel + soft, 4.0);
+    float bottom = min(max(cutoffLevel - soft, 0.0), top - 0.0005);
+    float match = 1.0 - ramp(bottom, top, distanceValue);
+    vec3 replacement = replacementColour.rgb / max(replacementColour.a, 0.00001);
+    if (keepBrightness) {
+        vec3 replacementParts = splitColour(replacement);
+        replacement = joinColour(vec3(straightParts.x, replacementParts.yz));
+    } else {
+        replacement += straight - colourToReplace.rgb / max(colourToReplace.a, 0.00001);
+    }
+    vec4 swapped = vec4(mix(straight, replacement, match), 1.0) * pixel.a;
+    gl_FragColor = mix(pixel, swapped, replacementColour.a * opacity);
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,66 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.centre-rays" title="Centre Rays" summary="Draws soft-edged ray wedges spreading from one point, clipped between inner and outer reach." family="glow-shadow" keywords="procedural,retro,pop">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="placement" label="Placement" />
+        <range key="quantity" value="5" minimum="3" maximum="32" label="Quantity" increment="1" valueKind="wholeNumber" />
+        <numeric key="horizontalSize" value="0.5" minimum="0.0" maximum="1." label="Horizontal Size" increment="0.001" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+        <choice key="mixingMethod" value="0" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+        <numeric key="innerRadialReach" value="0." minimum="0.0" maximum="1." label="Inner Radial Reach" increment="0.005" />
+        <numeric key="outerRadialReach" value="1." minimum="0.0" maximum="1." label="Outer Radial Reach" increment="0.005" />
+        <numeric key="angularAmount" value="1." minimum="1.0" maximum="500." label="Angular Amount" increment="1." />
+        <numeric key="radialDirection" value="1." minimum="1.0" maximum="500." label="Radial Direction" increment="1." />
+        <numeric key="vectorMagnitude" value="0.0" minimum="0.0" maximum="10." label="Vector Magnitude" increment="0.001" />
+        <numeric key="repetitionRate" value="50.0" minimum="0.0" maximum="200." label="Repetition Rate" increment="0.1" />
+        <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="2000." label="Cycle Offset" increment="0.1" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Rays are angular wedges around the placement point, clipped to a
+    // radial ring and softened on both the angular and radial edges.
+    float wedgeStrength(vec2 point, float pixelSize) {
+        float radius = length(point);
+        float turns = (atan(point.x, point.y) + tiltAngle / 57.2958) / 6.2831853072;
+        turns += sin(radius * repetitionRate + cycleOffset) * vectorMagnitude / 10.0;
+        float sectorPhase = fract(turns * quantity);
+        float angularBlur = angularAmount * 0.5 * pixelSize / max(radius, 0.0001);
+        float halfWidth = horizontalSize * 0.5;
+        float wedge = 1.0 - smoothstep(halfWidth - angularBlur,
+                                       halfWidth + angularBlur,
+                                       abs(sectorPhase - 0.5));
+        float radialBlur = radialDirection * 0.5 * pixelSize;
+        float ring = smoothstep(innerRadialReach - radialBlur,
+                                innerRadialReach + radialBlur, radius)
+                   * smoothstep(outerRadialReach + radialBlur,
+                                outerRadialReach - radialBlur, radius);
+        return wedge * ring;
+    }
+
+    void main() {
+        vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = vec2(layerUv.x - 0.5, 0.5 - layerUv.y);
+        point.x *= layerSizePixels.x / layerSizePixels.y;
+        point -= placement / 1000.0;
+        float pixelSize = 1.0 / length(textureSizeOf(sourceLayer.dimensions));
+        vec4 ray = chosenColour * wedgeStrength(point, pixelSize);
+        vec3 plain = origin.rgb / max(origin.a, 0.0001);
+        vec4 combined;
+        if (mixingMethod == 1) {
+            combined = vec4(plain * ray.rgb, 1.0) * origin.a;
+        } else if (mixingMethod == 2) {
+            combined = vec4(1.0 - (1.0 - plain) * (1.0 - ray.rgb), 1.0) * origin.a;
+        } else {
+            vec4 top = ray * origin.a;
+            combined = origin * (1.0 - top.a) + top;
+        }
+        gl_FragColor = mix(origin, combined, opacity);
+    }
+    ]]></program>
+</effectDefinition>

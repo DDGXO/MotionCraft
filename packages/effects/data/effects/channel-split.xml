@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.channel-split" title="Channel Split" summary="Offsets the red, green, and blue channels away from each other along a chosen angle." family="colour-lab" keywords="colour,pop,channel,retro">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.15" minimum="-8.0" maximum="8.0" increment="0.01" label="Effect Power" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <choice key="middlePoint" value="1" label="Middle Point">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+        </choice>
+        <choice key="operatingMethod" value="2" label="Operating Method">
+            <option label="Light Amount" value="2" />
+            <option label="Dark Output" value="3" />
+            <option label="Mask Amount" value="0" />
+            <option label="Brightness Channel" value="1" />
+        </choice>
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec2 layerPointToScreen(vec2 point) {
+    return (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+void main() {
+    float angle = tiltAngle * 0.0174533;
+    vec2 offset = vec2(cos(angle), -sin(angle)) * (effectPower / 8.0);
+    vec4 lower = sampleTexture(sourceLayer.image, layerPointToScreen(layerUv - offset));
+    vec4 upper = sampleTexture(sourceLayer.image, layerPointToScreen(layerUv + offset));
+    vec4 centre = sampleTexture(sourceLayer.image, screenUv);
+    vec3 picked;
+    picked.r = middlePoint == 0 ? centre.r : lower.r;
+    picked.g = middlePoint == 1 ? centre.g : (middlePoint == 0 ? lower.g : upper.g);
+    picked.b = middlePoint == 2 ? centre.b : upper.b;
+    if (operatingMethod == 0) {
+        gl_FragColor = vec4(picked, 1.0) * centre.a;
+    } else if (operatingMethod == 1) {
+        float level = dot(centre.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec4 grey = vec4(vec3(level), level);
+        vec4 mean = vec4(picked, picked.r + picked.g + picked.b) / 3.0;
+        gl_FragColor = grey + mean * (1.0 - grey.a);
+    } else if (operatingMethod == 2) {
+        gl_FragColor = vec4(picked, centre.a);
+    } else {
+        float meanAlpha = (lower.a + centre.a + upper.a) / 3.0;
+        gl_FragColor = vec4(picked, 1.0) * meanAlpha;
+    }
+}
+]]></program>
+</effectDefinition>

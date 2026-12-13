@@ -1,0 +1,119 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.page-corner-curl" title="Page Corner Curl" summary="Rolls the corner like a paper page, with rolled-over back, fold sheen, and shadow." family="warp" keywords="3d">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="blurBuffer" sourceKind="passBuffer" />
+        <numeric key="completion" value=".4" minimum="0.0" maximum="2" label="Completion" increment="0.01" valueKind="percentage" />
+        <numeric key="radialReach" value=".1" minimum="0.0" maximum="10" label="Radial Reach" increment="0.001" />
+        <numeric key="tiltAngle" value="38.0" minimum="-3600.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <numeric key="opacity" value="1.00" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <numeric key="blurAmount" value="0.1" minimum="0.0" maximum="2.0" increment="0.01" label="Blur Amount" />
+        <color key="chosenColour" value="#888888" label="Chosen Colour" />
+        <numeric key="opacity2" value="1.00" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <choice key="mixingMethod" value="1" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+        <color key="chosenColour2" value="#FFFFFF" label="Chosen Colour" />
+        <numeric key="opacity3" value="1.00" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="150.0" label="Highlight Strength" increment="0.5" />
+        <choice key="mixingMethod2" value="2" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+        <color key="chosenColour3" value="#000000" label="Chosen Colour" />
+        <numeric key="opacity4" value="0.80" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <toggle key="softenedEdges" label="Softened Edges" value="true" />
+        <color key="chosenColour4" value="#FFFFFF" label="Chosen Colour" />
+        <numeric key="opacity5" value="1.00" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+        <choice key="mixingMethod3" value="2" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="blurBuffer" usesEffect="motioncraft.effect.soft-gaussian-blur" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+const float PI = 3.141592;
+vec2 toScreen(vec2 point) {
+  return (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+vec4 over(vec4 bottom, vec4 top) { return top + bottom * (1.0 - top.a); }
+// Paper roll cross-section: for a scan coordinate t along the fold
+// direction, returns (source t, facing) where facing > 0 is the front
+// of the sheet and facing < 0 is the rolled-over back. x = -1: no paper.
+vec2 rollSection(float t, float tip, float centre, bool frontOnly) {
+  if (t < centre - radialReach) return vec2(t, 1.0);
+  if (t > centre + radialReach) return vec2(-1.0, 0.0);
+  float a = asin(clamp((t - centre) / radialReach, -1.0, 1.0));
+  float backT = centre + (PI - a) * radialReach;
+  if (!frontOnly && backT < tip) return vec2(backT, cos(PI - a));
+  if (t < centre) return vec2(t, 1.0);
+  float frontT = centre + a * radialReach;
+  return frontT < tip ? vec2(frontT, cos(a)) : vec2(-1.0, 0.0);
+}
+vec4 blendLayer(vec4 base, vec4 colour, int mode, float weight) {
+  vec4 layer = colour * weight;
+  if (mode == 1 || mode == 2) {
+    vec3 x = base.rgb / max(base.a, 0.00001);
+    vec3 y = colour.rgb / max(colour.a, 0.00001);
+    vec3 mixed = mode == 1 ? x * y : 1.0 - (1.0 - x) * (1.0 - y);
+    layer = vec4(mixed, 1.0) * colour.a * weight;
+  }
+  return over(base, layer);
+}
+void main() {
+  float a = radians(tiltAngle);
+  float h = sqrt(tan(PI / 4.0 - abs(mod(a, PI / 2.0) - PI / 4.0)) + 1.0);
+  float centre = 1.0 - (1.0 - (1.0 - completion) * h) * (1.0 + radialReach);
+  vec2 direction = vec2(cos(a), sin(a));
+  vec2 flip = step(direction, vec2(0.0));
+  vec2 uv = flip + layerUv * (1.0 - flip * 2.0);
+  vec2 axis = abs(direction);
+  float t = dot(uv, axis);
+  vec2 remainder = abs((vec2(1.0) - uv) / axis);
+  float tip = t + min(remainder.x, remainder.y);
+  vec2 curl = rollSection(t, tip, centre, false);
+  vec2 curlFront = rollSection(t, tip, centre, true);
+  vec2 pointBack = flip + (uv + axis * (curl.x - t)) * (1.0 - flip * 2.0);
+  vec2 pointFront = flip + (uv + axis * (curlFront.x - t)) * (1.0 - flip * 2.0);
+  vec4 original = sampleTexture(sourceLayer.image, screenUv);
+  vec4 blurred = sampleTexture(blurBuffer.image, screenUv);
+  vec4 colourFront = sampleTexture(sourceLayer.image, toScreen(pointFront));
+  vec4 colourCurl = sampleTexture(sourceLayer.image, toScreen(pointBack));
+  vec4 front = blendLayer(colourFront,
+    chosenColour4 * opacity5 * colourFront.a,
+    mixingMethod3, saturate(1.0 - curlFront.y));
+  float inside = step(uv.x, 1.0) * step(uv.y, 1.0);
+  vec4 result;
+  if (curl.y > 0.0) {
+    result = front;
+  } else {
+    vec4 base = over(front,
+      mix(original * (1.0 - blurred.a) + blurred, colourCurl, opacity));
+    result = blendLayer(base, chosenColour * opacity2 * colourCurl.a,
+                        mixingMethod, inside);
+    result = blendLayer(result, chosenColour2 * opacity3 * colourCurl.a,
+                        mixingMethod2, pow(-curl.y, highlightStrength) * inside);
+  }
+  float shadow = smoothstep(0.0, radialReach * 2.0, t - centre);
+  if (softenedEdges) {
+    float soft = saturate((1.0 - shadow) * 2.0)
+               * (1.0 - pow(length(layerUv - 0.5) * 2.0, 2.0));
+    vec4 shadowColour = chosenColour3 * opacity4 * soft
+                      * smoothstep(0.5, 1.0, blurred.a) * original.a;
+    gl_FragColor = (curl.x > 0.0 ? over(shadowColour, result)
+                                 : shadowColour) * inside;
+  } else {
+    vec4 shadowColour = chosenColour3 * opacity4
+                      * saturate((1.0 - shadow) * 2.0) * original.a;
+    gl_FragColor = (curl.x > 0.0 ? result : shadowColour) * inside;
+  }
+}
+]]></program>
+</effectDefinition>

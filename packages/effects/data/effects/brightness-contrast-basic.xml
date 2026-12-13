@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.brightness-contrast-basic" title="Brightness Contrast Basic" summary="Moves overall lightness and widens or narrows the tonal range around mid-grey." family="tone" keywords="colour,colourGrade">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="lightness" value="0.0" minimum="-1.0" maximum="1.0" label="Lightness" increment="0.01" valueKind="relativePercentage" />
+        <numeric key="tonalContrast" value="0.0" minimum="-1.0" maximum="3.0" label="Tonal Contrast" increment="0.01" valueKind="relativePercentage" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 parts = splitColour(pixel.rgb);
+    float pivot = 0.5 * pixel.a;
+    parts.x = pivot + (parts.x - pivot) * (1.0 + tonalContrast) + lightness * pixel.a;
+    gl_FragColor = vec4(joinColour(parts), pixel.a);
+}
+]]></program>
+</effectDefinition>

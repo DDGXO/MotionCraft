@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.size-pulse-linked" title="Size Pulse Linked" summary="Scale breathes in and out on a wave while parent following stays active." family="motion" keywords="transform,auto,linked">
+    <settings>
+        <numeric key="repetitionRate" value="2.0" minimum="0.0" maximum="16.0" label="Repetition Rate" valueKind="hertz" />
+        <numeric key="shrinkAmount" value="0.9" minimum="0" maximum="1" label="Shrink Amount" />
+        <numeric key="growthAmount" value="1.1" minimum="1" maximum="2" label="Growth Amount" />
+        <numeric key="startingCycleOffset" value="0" minimum="0" maximum="2" label="Starting Cycle Offset" />
+        <choice key="waveAmount" value="0" label="Wave Amount">
+            <option label="Sine Curve" value="0" />
+            <option label="Triangle Wave" value="1" />
+        </choice>
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const phase = settings.repetitionRate + settings.startingCycleOffset;
+  const wave = settings.waveAmount === 0
+    ? Math.sin(phase * 3.14159)
+    : motioncraftScript.triangle(phase / 2);
+  const share = wave * 0.5 + 0.5;
+  const factor = settings.shrinkAmount * (1 - share)
+    + settings.growthAmount * share;
+  layer.transform.scale.x *= factor;
+  layer.transform.scale.y *= factor;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

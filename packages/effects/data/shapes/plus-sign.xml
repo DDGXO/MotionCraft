@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.plus-sign" title="Plus Sign" summary="Twelve-corner plus sign from overall dimensions and stem width.">
+  <settings>
+    <vector2 key="dimensions" label="Dimensions" value="100,100" valueKind="dimensions" />
+    <numeric key="horizontalSize" minimum="0" maximum="2000" value="50" increment="1" label="Horizontal Size" />
+  </settings>
+  <anchor key="e" setting="dimensions" anchorKind="horizontal" />
+  <anchor key="w" setting="dimensions" anchorKind="horizontal" inverted="x" />
+  <anchor key="n" setting="dimensions" anchorKind="vertical" inverted="y" />
+  <anchor key="s" setting="dimensions" anchorKind="vertical" />
+  <anchor key="se" setting="dimensions" anchorKind="plane" keepRatio="true" />
+  <anchor key="ne" setting="dimensions" anchorKind="plane" inverted="y" keepRatio="true" />
+  <anchor key="sw" setting="dimensions" anchorKind="plane" inverted="x" keepRatio="true" />
+  <anchor key="nw" setting="dimensions" anchorKind="plane" inverted="xy" keepRatio="true" />
+  <anchor key="ss" setting="horizontalSize" anchorKind="horizontal" presentation="squareMarker" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // The twelve corners are stated as coordinates outright: stem
+    // half-width on one axis, full reach on the other, per quadrant.
+    function buildAnchors(settings) {
+      const { x: w, y: h } = settings.dimensions;
+      const a = settings.horizontalSize / 2;
+      return {
+        ss: [a, a],
+        n: [0, -h], s: [0, h], e: [w, 0], w: [-w, 0],
+        ne: [w, -h], se: [w, h], nw: [-w, -h], sw: [-w, h]
+      };
+    }
+    function buildOutline(settings) {
+      const { x: w, y: h } = settings.dimensions;
+      const a = settings.horizontalSize / 2;
+      return [
+        [-a, -h], [a, -h], [a, -a], [w, -a], [w, a], [a, a],
+        [a, h], [-a, h], [-a, a], [-w, a], [-w, -a], [-a, -a],
+        { closed: true }
+      ];
+    }
+  ]]></behavior>
+</shapeDefinition>

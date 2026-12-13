@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.hsv-channel-shuffle" title="HSV Channel Shuffle" summary="Hue, saturation, value, and alpha fed from one another, then converted back to RGB." keywords="colour,channel,brightnessMap,utility" family="colour-lab">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <choice key="hueChannel" value="0" label="Hue Channel">
+            <option label="Hue Channel" value="0" />
+            <option label="Saturation Channel" value="1" />
+            <option label="Value Channel" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="saturationChannel" value="1" label="Saturation Channel">
+            <option label="Hue Channel" value="0" />
+            <option label="Saturation Channel" value="1" />
+            <option label="Value Channel" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="valueChannel" value="2" label="Value Channel">
+            <option label="Hue Channel" value="0" />
+            <option label="Saturation Channel" value="1" />
+            <option label="Value Channel" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="channelA" value="3" label="Channel A">
+            <option label="Hue Channel" value="0" />
+            <option label="Saturation Channel" value="1" />
+            <option label="Value Channel" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Hue from the chroma plane angle; rebuilding uses the triangular
+    // wave each channel traces as hue turns.
+    vec3 rgbToHsv(vec3 rgb) {
+        float peak = max(rgb.r, max(rgb.g, rgb.b));
+        float floorValue = min(rgb.r, min(rgb.g, rgb.b));
+        float spread = peak - floorValue;
+        float hue = fract(atan(1.7320508 * (rgb.g - rgb.b),
+                               2.0 * rgb.r - rgb.g - rgb.b) / 6.2831853);
+        if (spread <= 0.0) hue = 0.0;
+        float saturation = peak <= 0.0 ? 0.0 : spread / peak;
+        return vec3(hue, saturation, peak);
+    }
+
+    vec3 hsvToRgb(vec3 hsv) {
+        vec3 wave = clamp(abs(fract(hsv.x + vec3(0.0, 0.6666667, 0.3333333))
+                              * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        return hsv.z * mix(vec3(1.0), wave, hsv.y);
+    }
+
+    float pickChannel(int choice, vec4 source, float luminance) {
+        vec4 options = source;
+        float picked = choice == 0 ? options.r
+                     : choice == 1 ? options.g
+                     : choice == 2 ? options.b
+                     : choice == 3 ? options.a
+                     : choice == 4 ? luminance
+                     : choice == 5 ? 0.0 : 1.0;
+        return picked;
+    }
+
+    float layerMaskValue() {
+        vec2 inside = step(vec2(0.0), layerUv) - step(vec2(1.0), layerUv);
+        return inside.x * inside.y;
+    }
+
+    void main() {
+        vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+        float luminance = dot(pixel.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 plain = pixel.a > 0.0 ? pixel.rgb / pixel.a : pixel.rgb;
+        vec4 hsvPixel = vec4(rgbToHsv(plain), pixel.a);
+        vec4 remapped = vec4(
+            pickChannel(hueChannel, hsvPixel, luminance),
+            pickChannel(saturationChannel, hsvPixel, luminance),
+            pickChannel(valueChannel, hsvPixel, luminance),
+            pickChannel(channelA, hsvPixel, luminance));
+        remapped.rgb = hsvToRgb(remapped.rgb) * remapped.a;
+        gl_FragColor = remapped * layerMaskValue();
+    }
+    ]]></program>
+</effectDefinition>

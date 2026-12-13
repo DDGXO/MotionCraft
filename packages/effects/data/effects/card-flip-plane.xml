@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.card-flip-plane" title="Card Flip Plane" summary="Turns the layer over like a thick board around a pivot, with stroke, solid fill, and lit sheen." family="depth" keywords="3d,lighting" allowsOverdraw="true" maximumOverdraw="0.2">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<numeric key="tiltAngle" value="0.0" minimum="-3600" maximum="3600" label="Tilt Angle" increment="0.1" valueKind="degrees" />
+<numeric key="axisDirection" value="0.0" minimum="0" maximum="3600" label="Axis Direction" increment="1" valueKind="degrees" />
+<vector2 key="pivotPoint" value="0,0" minimum="-100,-100" maximum="100,100" label="Pivot Point" />
+<numeric key="trimAmount" value="1" minimum="0.01" maximum="2.0" label="Trim Amount" increment="0.001" />
+<numeric key="distanceAmount" value="0" minimum="0" maximum="10.0" label="Distance Amount" increment="0.001" />
+<toggle key="solidFill" value="false" label="Solid Fill" activates="chosenColour,strokeThickness" />
+<color key="chosenColour" value="#DD4455" label="Chosen Colour" initiallyEnabled="false" />
+<numeric key="strokeThickness" value="1" minimum="0" maximum="2" label="Stroke Thickness" increment="0.01" initiallyEnabled="false" />
+<toggle key="turnOnLighting" value="false" label="Turn On Lighting" activates="forceLevel,chosenColour2,glossLevel,highlightStrength,ambientLight,heightAngle" />
+<numeric key="forceLevel" value="1.0" minimum="0" maximum="1" increment="0.001" label="Force Level" valueKind="percentage" initiallyEnabled="false" />
+<color key="chosenColour2" value="#FFFFFF" label="Chosen Colour" initiallyEnabled="false" />
+<numeric key="glossLevel" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+<numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="150.0" label="Highlight Strength" increment="0.5" />
+<numeric key="ambientLight" value="0.1" minimum="0.0" maximum="1.0" label="Ambient Light" increment="0.01" />
+<vector2 key="heading" value="75,-75" label="Heading" />
+<numeric key="heightAngle" value="-100" minimum="-100" maximum="800" label="Height Angle" increment="0.5" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec3 quatRotateVec(vec3 axis, float angle, vec3 v) {
+  vec3 q = axis * sin(angle * 0.5);
+  return v + 2.0 * cross(q, cross(q, v) + cos(angle * 0.5) * v);
+}
+vec3 boardOrient(vec3 v, float tiltDegrees, float axisDegrees) {
+  float a = axisDegrees * 0.0174532925;
+  vec3 axis = vec3(-sin(a), cos(a), 0.0);
+  return quatRotateVec(axis, -tiltDegrees * 0.0174532925, v);
+}
+vec3 boardOrientInverse(vec3 v, float tiltDegrees, float axisDegrees) {
+  float a = axisDegrees * 0.0174532925;
+  vec3 axis = vec3(-sin(a), cos(a), 0.0);
+  return quatRotateVec(axis, tiltDegrees * 0.0174532925, v);
+}
+// Slab intersection: returns entry distance in x and face normal in yzw,
+// or x = -1 when the ray misses.
+vec4 slabEntry(vec3 origin, vec3 direction, vec3 halfSize) {
+  vec3 inv = 1.0 / direction;
+  vec3 tNear = (-halfSize - origin) * inv;
+  vec3 tFar = (halfSize - origin) * inv;
+  vec3 lo = min(tNear, tFar);
+  vec3 hi = max(tNear, tFar);
+  float enter = max(max(lo.x, lo.y), lo.z);
+  float leave = min(min(hi.x, hi.y), hi.z);
+  if (enter > leave || leave < 0.0) return vec4(-1.0);
+  vec3 normal = vec3(0.0);
+  if (enter == lo.x) normal.x = -sign(direction.x);
+  else if (enter == lo.y) normal.y = -sign(direction.y);
+  else normal.z = -sign(direction.z);
+  return vec4(enter, normal);
+}
+vec2 boardSize() {
+  float aspect = layerSizePixels.x / layerSizePixels.y;
+  return aspect > 1.0 ? vec2(aspect, 1.0) : vec2(1.0, 1.0 / aspect);
+}
+vec4 faceSample(vec2 pairUv) {
+  vec2 uv = mod(trimAmount * 0.5 * pairUv + 0.5, 1.0);
+  return sampleTexture(sourceLayer.image,
+                       (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy);
+}
+
+void main() {
+  vec2 plane = layerUv - 0.5;
+  float aspect = layerSizePixels.x / layerSizePixels.y;
+  vec2 board = boardSize();
+  if (aspect > 1.0) plane.x *= aspect; else plane.y /= aspect;
+  float depth = solidFill ? max(0.00001, strokeThickness / 10.0) : 0.00001;
+  vec3 eye = vec3(0.0, 0.0, 2.0);
+  vec3 ray = normalize(vec3(plane, -2.0));
+  vec3 pivot3 = vec3(pivotPoint.x / 200.0 * board.x,
+                     -pivotPoint.y / 200.0 * board.y, 0.0);
+  vec3 shift = vec3(0.0, 0.0, -distanceAmount) + pivot3
+             - boardOrient(pivot3, tiltAngle, axisDirection);
+  vec3 localOrigin = boardOrientInverse(eye - shift, tiltAngle, axisDirection);
+  vec3 localRay = boardOrientInverse(ray, tiltAngle, axisDirection);
+  vec3 halfSize = vec3(board * 0.5, depth * 0.5);
+  vec4 hit = slabEntry(localOrigin, localRay, halfSize);
+  if (hit.x <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 localPos = localOrigin + localRay * hit.x;
+  vec4 result = abs(hit.w) * faceSample(localPos.xy / halfSize.xy);
+  if (solidFill) result = chosenColour * (1.0 - result.a) + result;
+  if (turnOnLighting) {
+    vec3 lampLocal = normalize(boardOrientInverse(
+      vec3(heading.x * 0.5, -heading.y * 0.5, -heightAngle * 2.0),
+      tiltAngle, axisDirection));
+    float facing = clamp(dot(hit.yzw, lampLocal), 0.0, 1.0);
+    vec3 surface = result.rgb
+      * (ambientLight + chosenColour2.rgb * facing * (1.0 - ambientLight))
+      * forceLevel;
+    float glint = pow(facing, highlightStrength);
+    result.rgb = mix(surface * (1.0 - glossLevel * 0.1), vec3(1.0),
+                     glossLevel * glint);
+  }
+  gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

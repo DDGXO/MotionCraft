@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.ribbon-trail" title="Ribbon Trail" summary="A ribbon between two wavy edges, the second the same wave shifted in phase." family="patterns" keywords="procedural,random">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="vectorMagnitude" value="0.2" minimum="0" maximum="1.0" label="Vector Magnitude" increment="0.001" />
+        <numeric key="repetitionRate" value="3" minimum="0.1" maximum="20.0" label="Repetition Rate" increment="0.01" />
+        <numeric key="horizontalSize" value="0.2" minimum="0.0" maximum="5.0" label="Horizontal Size" increment="0.001" />
+        <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+        <numeric key="shiftAmount" value="0.0" minimum="-1.0" maximum="1.0" label="Shift Amount" increment="0.001" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <toggle key="cutOut" value="false" label="Cut Out" />
+        <numeric key="softening" value="0.01" minimum="0.0" maximum="1" label="Softening" />
+        <color key="colourWash" value="#88CCFF" label="Colour Wash" />
+        <range key="colourWashColour" value="0.00" minimum="0.0" maximum="1" label="Colour Wash Colour" />
+        <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // A ribbon between two wavy edges; the second edge is the same wave
+    // shifted in phase by the horizontal size.
+    float edgeHeight(float x, float phaseShift) {
+        float base = x * repetitionRate;
+        float clock = -cycleOffset * 1.3 + phaseShift;
+        float wave = sin(base * 1.13 + clock * 0.37)
+                   + 2.6 * sin(base * 2.03 + clock)
+                   + 2.2 * sin(base * 1.61 + clock * 1.31)
+                   + 2.9 * sin(base * 2.47 + clock * 0.53)
+                   + 1.4 * sin(base * 3.29 + clock * 3.71);
+        return wave * vectorMagnitude * 0.055 + 0.5 + shiftAmount;
+    }
+
+    void main() {
+        vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+        float angle = tiltAngle * 0.0174533;
+        vec2 point = layerUv - 0.5;
+        float cosine = cos(angle);
+        float sine = sin(angle);
+        point = mat2(cosine, -sine, sine, cosine) * point + 0.5;
+        float startHeight = edgeHeight(point.x, 0.0);
+        float endHeight = edgeHeight(point.x, horizontalSize);
+        float lower = min(startHeight, endHeight);
+        float upper = max(startHeight, endHeight);
+        float blur = softening / 40.0;
+        float inside = smoothstep(lower - blur, lower + blur, point.y)
+                     * (1.0 - smoothstep(upper - blur, upper + blur, point.y));
+        if (cutOut) {
+            gl_FragColor = origin * (1.0 - inside);
+        } else {
+            vec4 bandColour = mix(chosenColour, colourWash,
+                                  smoothstep(startHeight, endHeight, point.y)
+                                  * colourWashColour);
+            vec4 layer = bandColour * inside * origin.a;
+            gl_FragColor = layer + origin * (1.0 - layer.a);
+        }
+    }
+    ]]></program>
+</effectDefinition>

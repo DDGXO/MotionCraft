@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.part-growth" title="Part Growth" summary="Layer parts grow in gradually as progress and depth advance." family="motion">
+    <settings>
+        <numeric key="completion" minimum="0" maximum="1" increment="0.001" value="0" label="Completion" />
+        <range key="depthAmount" value="1" minimum="0" maximum="32" label="Depth Amount" increment="1" valueKind="wholeNumber" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const share = Math.max(0, Math.min(1, settings.completion));
+  const depth = Math.max(1, settings.depthAmount || 1);
+  const grown = Math.pow(share, 1 / Math.sqrt(depth));
+  layer.transform.scale.x *= grown;
+  layer.transform.scale.y *= grown;
+  layer.alpha *= share > 0 ? 1 : 0;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

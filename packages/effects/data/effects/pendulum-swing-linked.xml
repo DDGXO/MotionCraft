@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.pendulum-swing-linked" title="Pendulum Swing Linked" summary="Swings the angle between two limit angles following a chosen wave and cycle offset." family="motion" keywords="transform,auto,shake,linked,camera">
+  <settings>
+    <numeric key="repetitionRate" value="2.0" minimum="0.1" maximum="16.0" increment="0.01" label="Repetition Rate" valueKind="hertz" />
+    <numeric key="firstTiltAngle" value="-30" minimum="-180.0" maximum="180.0" increment="0.1" label="First Tilt Angle" valueKind="degrees" />
+    <numeric key="secondTiltAngle" value="30" minimum="-180.0" maximum="180.0" increment="0.1" label="Second Tilt Angle" valueKind="degrees" />
+    <numeric key="cycleOffset" value="0" minimum="0" maximum="2" increment="0.01" label="Cycle Offset" />
+    <choice key="waveAmount" value="0" label="Wave Amount">
+      <option label="Sine Curve" value="0" />
+      <option label="Triangle Wave" value="1" />
+    </choice>
+  </settings>
+  <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const phase = settings.repetitionRate + settings.cycleOffset;
+  const swing = settings.waveAmount === 0
+    ? Math.sin(phase * 3.14159)
+    : motioncraftScript.triangle(phase / 2);
+  const share = swing * 0.5 + 0.5;
+  const low = settings.firstTiltAngle;
+  layer.transform.angle += low
+    + (settings.secondTiltAngle - low) * share;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

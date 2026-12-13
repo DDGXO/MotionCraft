@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.mosaic-blocks" title="Mosaic Blocks" summary="Averages the picture into large blocks, swept across then down." family="warp" keywords="blur,block">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" />
+        <numeric key="dimensions" value="10." minimum="1.0" maximum="500.0" label="Dimensions" increment="0.5" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="horizontalBlurBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+void main() {
+  bool verticalPass = passNumber != 0;
+  vec2 cell = vec2(dimensions) / layerSizePixels;
+  float tile = verticalPass ? cell.y : cell.x;
+  float shift = verticalPass ? shiftAmount.y / layerSizePixels.y
+                             : -shiftAmount.x / layerSizePixels.x;
+  float axis = (verticalPass ? layerUv.y : layerUv.x) - 0.5 + shift;
+  float anchor = axis - mod(axis, tile) + 0.5;
+  int taps = int(clamp(verticalPass ? dimensions : dimensions * 0.5, 1.01, 100.01));
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = i == 0 ? 0.0 : float(i) / float(max(taps - 1, 1)) - 0.5;
+    vec2 point = verticalPass ? vec2(layerUv.x, anchor - tile * u)
+                              : vec2(anchor - tile * u, layerUv.y);
+    vec2 at = layerPointToScreen(point);
+    acc += (verticalPass && i > 0)
+      ? sampleTexture(horizontalBlurBuffer.image, at)
+      : sampleTexture(sourceLayer.image, at);
+  }
+  gl_FragColor = acc / float(taps);
+}
+]]></program>
+</effectDefinition>

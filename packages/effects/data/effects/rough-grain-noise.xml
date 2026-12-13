@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.rough-grain-noise" title="Rough Grain Noise" summary="Per-pixel grain with per-channel flicker rates, freezable, with extreme values option." family="patterns" keywords="auto,glitch">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.25" minimum="0.0" maximum="1.0" increment="0.005" label="Effect Power" />
+        <toggle key="singleColour" value="false" label="Single Colour" />
+        <toggle key="freezeMotion" value="false" label="Freeze Motion" />
+        <toggle key="extremeValues" value="false" label="Extreme Values" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <range key="overshootAmount" value="2.0" minimum="0.5" maximum="2.0" label="Overshoot Amount" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Rough per-pixel grain with per-channel flicker rates.
+    float grainValue(vec2 point) {
+        vec2 scrambled = fract(point * vec2(0.1713, 0.1319));
+        scrambled += dot(scrambled, scrambled.yx + 27.43);
+        return fract((scrambled.x + scrambled.y) * scrambled.y);
+    }
+
+    void main() {
+        vec4 original = sampleTexture(sourceLayer.image, screenUv);
+        vec2 cell = floor(vec2(screenUv.x, 1.0 - screenUv.y) * screenSizePixels
+                          - layerCenterPixels - shiftAmount) / layerSizePixels;
+        float clock = freezeMotion ? 1.0 : timeSeconds;
+        vec3 rolled = singleColour
+            ? vec3(grainValue(cell * (mod(clock, 2.8) + 2.7)))
+            : vec3(grainValue(cell * (mod(clock, 4.7) + 2.87)),
+                   grainValue(cell * (mod(clock, 2.8) + 1.55)),
+                   grainValue(cell * (mod(clock, 3.25) + 6.271)));
+        if (extremeValues) rolled = step(0.5, rolled);
+        vec3 gain = (1.0 - effectPower) + rolled * effectPower * overshootAmount;
+        gl_FragColor = original * vec4(gain, 1.0);
+    }
+    ]]></program>
+</effectDefinition>

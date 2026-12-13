@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.inward-blur" title="Inward Blur" summary="Blurs the content inside the shape without letting it spread past the boundary." family="soft-focus" keywords="blur" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" />
+        <numeric key="effectPower" value="0.15" minimum="0.0" maximum="1.0" label="Effect Power" increment="0.005" />
+        <range key="passCount" value="2" minimum="1" maximum="6" label="Pass Count" valueKind="wholeNumber" increment="1" />
+    </settings>
+    <repeat setting="passCount" />
+    <renderPasses>
+        <renderPass writesTo="horizontalBlurBuffer" usesEffect="motioncraft.effect.soft-gaussian-blur" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+void main() {
+  float keptAlpha = sampleTexture(sourceLayer.image, screenUv.st).a;
+  vec4 blurred = sampleTexture(horizontalBlurBuffer.image, screenUv.st);
+  vec3 straight = blurred.a > 0.0 ? blurred.rgb / blurred.a : vec3(0.0);
+  gl_FragColor = vec4(straight * keptAlpha, keptAlpha);
+}
+]]></program>
+</effectDefinition>

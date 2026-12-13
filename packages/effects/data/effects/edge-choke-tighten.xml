@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-choke-tighten" title="Edge Choke Tighten" family="cutout" keywords="masking" summary="Pulls the alpha edge inward by the tightening amount, feathered, with optional reversal.">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+        <numeric key="edgeTightening" value="5.0" minimum="0.0" maximum="200.0" label="Edge Tightening" />
+        <numeric key="edgeSoftness" value="0.0" minimum="0.0" maximum="1.0" label="Edge Softness" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="horizontalDistanceBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+// Alpha below one 8-bit step counts as empty. Distances are
+// stored in sixteenths of a pixel, capped at the search limit.
+const float EMPTY_ALPHA = 1.0 / 255.0;
+const float DISTANCE_CAP = 400.0;
+vec2 encodeDistance(float d) {
+    float scaled = min(d, DISTANCE_CAP) * 16.0;
+    float high = floor(scaled / 256.0);
+    float low = scaled - high * 256.0;
+    return vec2(high / 255.0, low / 255.0);
+}
+float decodeDistance(vec2 packed) {
+    return (packed.x * 255.0 * 256.0 + packed.y * 255.0) / 16.0;
+}
+float holdFromDistance(float inner, float range) {
+    if (range <= 0.0) return 1.0;
+    float start = (1.0 - 1.5 / range) * (1.0 - edgeSoftness);
+    float t = clamp((inner / range - start) / (1.0 - start), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    vec2 size = textureSizeOf(sourceLayer.dimensions);
+    // Tightening is measured against a frame whose average side
+    // is 1024 pixels, so the setting looks alike at any size.
+    float range = edgeTightening * (size.x + size.y) / 2048.0;
+    int limit = max(1, int(range));
+    if (passNumber == 0) {
+        float nearFill = range * 2.0;
+        float nearEmpty = range * 2.0;
+        for (int i = -limit; i < limit; i++) {
+            float a = sampleTexture(sourceLayer.image,
+                screenUv + vec2(float(i) / size.x, 0.0)).a;
+            float dist = abs(float(i));
+            nearFill = min(nearFill, a > 0.0 ? dist : range * 2.0);
+            nearEmpty = min(nearEmpty, a < EMPTY_ALPHA ? dist : range * 2.0);
+        }
+        gl_FragColor = vec4(encodeDistance(nearFill), encodeDistance(nearEmpty));
+    } else {
+        float bestSquared = DISTANCE_CAP * DISTANCE_CAP
+            + float(limit * limit) + 1.0;
+        for (int i = -limit; i < limit; i++) {
+            vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+                screenUv + vec2(0.0, float(i) / size.y));
+            float horizontal = decodeDistance(stored.ba);
+            bestSquared = min(bestSquared, horizontal * horizontal + float(i * i));
+        }
+        float hold = holdFromDistance(sqrt(bestSquared), range);
+        if (reverseOutput) hold = 1.0 - hold;
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv) * hold;
+    }
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.streak-bands" title="Streak Bands" summary="Parallel strips cut from the picture, each shifted along the chosen angle." family="soft-focus" keywords="blur">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="quantity" value="10.0" minimum="0.5" maximum="500.0" label="Quantity" increment="0.1" />
+    <numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+    <toggle key="limitToLayer" label="Limit to Layer" value="false" />
+    <numeric key="opacity" value="1" minimum="0" maximum="1" increment="0.01" label="Opacity" valueKind="percentage" />
+  </settings>
+  <program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+vec2 spinAroundCentre(vec2 p, float angle) {
+  float c = cos(angle); float s = sin(angle);
+  vec2 q = p - 0.5;
+  return vec2(q.x * c + q.y * s, q.y * c - q.x * s) + 0.5;
+}
+void main() {
+  float heading = tiltAngle * 0.0174533;
+  vec2 bandSpace = spinAroundCentre(layerUv, heading);
+  float phase = cycleOffset / 10.0;
+  bandSpace.y = floor((bandSpace.y + phase) * quantity) / quantity - phase;
+  vec2 sourceLayerPoint = spinAroundCentre(bandSpace, -heading);
+  vec4 base = sampleTexture(sourceLayer.image, screenUv);
+  vec4 banded = sampleTexture(sourceLayer.image, layerPointToScreen(sourceLayerPoint));
+  vec4 colour = mix(base, banded, opacity);
+  if (limitToLayer) {
+    colour *= base.a;
+    gl_FragColor = base * (1.0 - colour.a) + colour;
+  } else {
+    gl_FragColor = colour;
+  }
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,8 @@
+{
+  "name": "@motioncraft/web",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "MotionCraft web editor: pages, partials, and browser entry points.",
+  "scripts": {}
+}

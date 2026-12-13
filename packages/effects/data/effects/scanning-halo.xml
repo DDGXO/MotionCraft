@@ -1,0 +1,78 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.scanning-halo" title="Scanning Halo" summary="Picks a bright band out of the blurred picture and turns it into coloured glow." family="glow-shadow" keywords="edge,drawing,neon">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="horizontalBlurBuffer" sourceKind="passBuffer" />
+<media key="blurScratchBuffer" sourceKind="passBuffer" />
+<media key="blurFinalBuffer" sourceKind="passBuffer" />
+<numeric key="cutoffLevel" value="0.5" minimum="0.0" maximum="1.0" increment="0.01" label="Cutoff Level" />
+<numeric key="radialReach" value="0.1" minimum="0.0" maximum="1.0" increment="0.01" label="Radial Reach" />
+<numeric key="edgeSoftness" value="2.0" minimum="0.0" maximum="4.0" increment="0.01" label="Edge Softness" />
+<numeric key="softening" value="0.05" minimum="0.0" maximum="2.0" increment="0.01" label="Softening" />
+<color key="chosenColour" value="#0088FF" label="Chosen Colour" />
+<range key="mixAmount" value="0.00" minimum="0.0" maximum="1" label="Mix Amount" valueKind="percentage" />
+<numeric key="filledOutput" value="1.00" minimum="0.0" maximum="1" label="Filled Output" valueKind="percentage" />
+<numeric key="opacity" value="1.00" minimum="0.0" maximum="1" label="Opacity" valueKind="percentage" />
+</settings>
+<renderPasses>
+<renderPass writesTo="horizontalBlurBuffer" />
+<renderPass writesTo="blurScratchBuffer" />
+<renderPass writesTo="blurFinalBuffer" />
+<renderPass />
+</renderPasses>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec4 gaussianLine(sampler2D tex, vec2 uv, vec2 axis, float strengthValue) {
+    float radius = strengthValue * 0.0475 * length(previewSizePixels);
+    if (radius < 0.5) return sampleTexture(tex, uv);
+    float sigma = max(radius / 2.146, 0.001);
+    vec2 texelStep = axis / screenSizePixels;
+    vec4 weighted = vec4(0.0);
+    float weightTotal = 0.0;
+    for (int tap = -24; tap <= 24; tap++) {
+        float offset = radius * float(tap) / 24.0;
+        float weight = exp(-0.5 * (offset / sigma) * (offset / sigma));
+        weighted += sampleTexture(tex, uv + texelStep * offset) * weight;
+        weightTotal += weight;
+    }
+    return weighted / weightTotal;
+}
+
+bool runBlurPasses() {
+    if (passNumber == 0) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+        return true;
+    }
+    if (passNumber == 1) {
+        gl_FragColor = gaussianLine(horizontalBlurBuffer.image, screenUv, vec2(1.0, 0.0), softening);
+        return true;
+    }
+    if (passNumber == 2) {
+        gl_FragColor = gaussianLine(blurScratchBuffer.image, screenUv, vec2(0.0, 1.0), softening);
+        return true;
+    }
+    return false;
+}
+
+void main() {
+    if (runBlurPasses()) return;
+    vec4 blurred = sampleTexture(blurFinalBuffer.image, screenUv.st);
+    vec4 result = sampleTexture(sourceLayer.image, screenUv.st)
+        * filledOutput;
+    float luma = dot(blurred.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float bandStart = cutoffLevel * (1.0 + radialReach) - radialReach;
+    float offset = luma - bandStart;
+    if (offset >= 0.0 && offset <= radialReach) {
+        float fromCentre = abs(offset - radialReach * 0.5)
+            / max(radialReach * 0.5, 1e-6);
+        float exponent = clamp(edgeSoftness * fromCentre * fromCentre,
+                               0.0, 8.0);
+        vec4 tinted = max(
+            mix(blurred, chosenColour * luma,
+                clamp(mixAmount * 0.99, 0.0, 0.99)),
+            vec4(0.0001));
+        result = mix(result, blurred + pow(tinted, vec4(exponent)), opacity);
+    }
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

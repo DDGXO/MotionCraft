@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.ripple-wave-warp" title="Ripple Wave Warp" summary="Two wave swings combined, damping centred on an anchor point if wanted." family="warp" keywords="warp">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="cycleOffset" value="0" minimum="0" maximum="500.0" label="Cycle Offset" increment="0.01" />
+    <numeric key="tiltAngle" value="0.0" minimum="-1800.0" maximum="1800.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="gapSize" value="20" minimum="0" maximum="500.0" label="Gap Size" increment="0.1" />
+    <numeric key="vectorMagnitude" value="4" minimum="0" maximum="30.0" label="Vector Magnitude" increment="0.1" />
+    <numeric key="warpTilt" value="90.0" minimum="-180.0" maximum="180.0" label="Warp Tilt" valueKind="degrees" />
+    <numeric key="vectorMagnitude2" value="0" minimum="-1" maximum="1" label="Vector Magnitude" increment="0.01" valueKind="percentage" />
+    <numeric key="gapSize2" value="0" minimum="-1" maximum="1" label="Gap Size" increment="0.01" valueKind="percentage" />
+    <numeric key="anchorPoint" value="0.5" minimum="0" maximum="1" label="Anchor Point" increment="0.01" />
+    <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    float anchorDamping(float position, float strength) {
+      float gap = clamp(abs(position - anchorPoint), 0.0, 1.0);
+      if (strength < 0.0) return 1.0 + gap * strength;
+      if (strength > 0.0) return 1.0 - (1.0 - gap) * strength;
+      return 1.0;
+    }
+    void main() {
+      vec2 point = screenCoordinates ? screenUv : layerUv;
+      float waveTurn = tiltAngle * 0.0174533;
+      vec2 axis = vec2(cos(waveTurn), -sin(waveTurn));
+      float along = dot(point, axis);
+      float spacing = gapSize * anchorDamping(along, gapSize2);
+      float phase = along * spacing;
+      float strength = anchorDamping(abs(phase / spacing),
+        vectorMagnitude2);
+      float pushTurn = (tiltAngle + warpTilt) * 0.0174533;
+      vec2 pushAxis = vec2(cos(pushTurn), -sin(pushTurn));
+      float crest = sin(phase + cycleOffset * 6.28318);
+      vec2 shift = pushAxis * crest * strength
+        * vectorMagnitude * 0.01;
+      gl_FragColor = sampleTexture(sourceLayer.image, screenUv + shift);
+    }
+]]></program>
+</effectDefinition>

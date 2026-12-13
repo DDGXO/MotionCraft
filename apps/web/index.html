@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="MotionCraft, a web-based motion graphics editor. Alpha 0.0.1.">
+  <base href="/">
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+  <meta content="#090a0e" name="theme-color">
+  <script>
+    (() => {
+      try {
+        const params = new URLSearchParams(location.search);
+        const enabled = key => ['true', '1', 'yes'].includes((params.get(key) || '').toLowerCase());
+        const mode = (params.get('mode') || '').toLowerCase();
+        if (mode === 'simple' || mode === 'instant' || enabled('instant') || enabled('simple')) {
+          document.documentElement.classList.add('simple');
+        }
+      } catch (error) {}
+    })();
+  </script>
+  <title>MotionCraft</title>
+  <link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232FBF71'/%3E%3Cpath d='M25 17l22 15-22 15z' fill='%23111111'/%3E%3C/svg%3E" rel="icon" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="./src/ui/styles/index.css" rel="stylesheet">
+</head>
+<body>
+  <svg aria-hidden="true" focusable="false" height="0" style="position:absolute" width="0">
+    <defs>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <polygon points="6 4 20 12 6 20 6 4"/>
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <rect height="16" rx="1" width="4" x="6" y="4"/>
+        <rect height="16" rx="1" width="4" x="14" y="4"/>
+      </symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24">
+        <polyline points="1 4 1 10 7 10"/>
+        <path d="M3.5 15a9 9 0 1 0 2-9.5L1 10"/>
+      </symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24">
+        <path d="M17 1l4 4-4 4"/>
+        <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+        <path d="M7 23l-4-4 4-4"/>
+        <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <line x1="4" x2="4" y1="21" y2="14"/>
+        <line x1="4" x2="4" y1="10" y2="3"/>
+        <line x1="12" x2="12" y1="21" y2="12"/>
+        <line x1="12" x2="12" y1="8" y2="3"/>
+        <line x1="20" x2="20" y1="21" y2="16"/>
+        <line x1="20" x2="20" y1="12" y2="3"/>
+        <line x1="1" x2="7" y1="14" y2="14"/>
+        <line x1="9" x2="15" y1="8" y2="8"/>
+        <line x1="17" x2="23" y1="16" y2="16"/>
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+        <polyline points="14 3 14 8 19 8"/>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect height="18" rx="2" width="18" x="3" y="3"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="M21 15l-5-5L5 21"/>
+      </symbol>
+      <symbol id="i-music" viewBox="0 0 24 24">
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+        <path d="M9 18V5l12-2v13"/>
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <rect height="4" rx="1" width="18" x="3" y="3"/>
+        <rect height="4" rx="1" width="12" x="3" y="10"/>
+        <rect height="4" rx="1" width="15" x="3" y="17"/>
+      </symbol>
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect height="18" rx="2" width="20" x="2" y="3"/>
+        <line x1="7" x2="7" y1="3" y2="21"/>
+        <line x1="17" x2="17" y1="3" y2="21"/>
+        <line x1="2" x2="7" y1="8" y2="8"/>
+        <line x1="2" x2="7" y1="16" y2="16"/>
+        <line x1="17" x2="22" y1="8" y2="8"/>
+        <line x1="17" x2="22" y1="16" y2="16"/>
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" x2="12" y1="15" y2="3"/>
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" x2="12" y1="3" y2="15"/>
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.07 0l2-2a5 5 0 0 0-7.07-7.07l-1 1"/>
+        <path d="M14 11a5 5 0 0 0-7.07 0l-2 2a5 5 0 0 0 7.07 7.07l1-1"/>
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="i-eyeoff" viewBox="0 0 24 24">
+        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.6 21.6 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.6 21.6 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+        <line x1="1" x2="23" y1="1" y2="23"/>
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <line x1="18" x2="6" y1="6" y2="18"/>
+        <line x1="6" x2="18" y1="6" y2="18"/>
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <line x1="12" x2="12" y1="5" y2="19"/>
+        <line x1="5" x2="19" y1="12" y2="12"/>
+      </symbol>
+      <symbol id="i-type" viewBox="0 0 24 24">
+        <polyline points="4 7 4 4 20 4 20 7"/>
+        <line x1="9" x2="15" y1="20" y2="20"/>
+        <line x1="12" x2="12" y1="4" y2="20"/>
+      </symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24">
+        <line x1="5" x2="19" y1="12" y2="12"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="app">
+    <header id="top">
+      <div class="brand">
+        <div class="logo">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>MotionCraft</h1>
+          <div class="subtitle" id="subtitle">Loading project...</div>
+        </div>
+      </div>
+      <div id="sTop">
+        <span id="sTitle">Loading project...</span>
+        <button aria-label="Switch to standard mode" class="btn ghost sm" id="sModeBtn" title="Standard mode" type="button">Standard</button>
+        <button aria-label="Settings" class="btn ghost icon" id="sSettingsBtn" title="Settings" type="button">
+          <svg class="i"><use href="#i-sliders"/></svg>
+        </button>
+        <button class="btn primary" id="sExportBtn" type="button">
+          <svg class="i sm"><use href="#i-film"/></svg>
+          <span id="sExportTxt">Export</span>
+        </button>
+      </div>
+      <div class="top-actions">
+        <button class="btn ghost" id="hdrOpen" title="Open project file" type="button">
+          <svg class="i"><use href="#i-file"/></svg>
+          <span class="hide-sm">Open project</span>
+        </button>
+        <a class="btn ghost" href="preview.html" title="Effect preview">
+          <svg class="i"><use href="#i-zap"/></svg>
+          <span class="hide-sm">Effect preview</span>
+        </a>
+        <div class="simple-hint" hidden id="simpleHint">
+          <button aria-label="Close" class="simple-hint-close" id="simpleHintClose" type="button">×</button>
+          <div class="simple-hint-title">New Simple mode</div>
+          <div class="simple-hint-text">Tap <b>Simple</b> for a more compact layout.</div>
+          <span aria-hidden="true" class="simple-hint-arrow"></span>
+        </div>
+        <button class="btn ghost sm" id="modeToggleBtn" title="Switch to simple mode" type="button">Simple</button>
+        <button aria-label="Settings" class="btn ghost icon" id="openSettings" title="Settings" type="button">
+          <svg class="i"><use href="#i-sliders"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="stage">
+      <canvas height="480" id="view" width="270"></canvas>
+      <canvas height="480" id="debugCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;" width="270"></canvas>
+      <div class="stage-hint">
+        <span><svg class="i"><use href="#i-play"/></svg></span>
+      </div>
+      <button aria-label="Zoom preview in or out" class="stage-btn" id="stageBtnSize" title="Zoom preview in / out" type="button">
+        <svg class="i sm"><use href="#i-expand"/></svg>
+      </button>
+      <div id="dropHint">Drop files here (project, photo, video, audio)</div>
+      <div id="debugOverlay" style="display:none; position:absolute; top:8px; left:8px; z-index:10; background:rgba(0,0,0,0.85); border:1px solid rgba(47,191,113,0.5); border-radius:8px; padding:8px; max-width:280px; max-height:85%; overflow-y:auto; font-family:monospace; font-size:11px; color:#fff; backdrop-filter:blur(4px);">
+        <div style="font-weight:bold; color:var(--accent); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+          <span>🔍 Inspector Debug Engine</span>
+          <span id="dbgCloseBtn" style="cursor:pointer; padding:0 4px;">✕</span>
+        </div>
+        <div id="dbgContent" style="display:flex; flex-direction:column; gap:6px;">
+          <div>Tap any layer to see its render effect chain &amp; transform matrix.</div>
+        </div>
+      </div>
+      <div hidden id="stageBusy">
+        <div class="busy-spinner"></div>
+        <div class="busy-label" id="busyLabel">Loading…</div>
+        <div class="busy-detail" id="busyDetail"></div>
+        <button class="btn sm" hidden id="busyDismiss" type="button">Dismiss</button>
+      </div>
+    </div>
+    <div id="transport">
+      <div class="range-row">
+        <input aria-label="Playback position" id="seek" max="21032" min="0" step="1" type="range" value="0">
+        <button aria-label="Reset position to start" class="range-reset" id="seekReset" title="Reset position to 0" type="button">
+          <svg class="i sm"><use href="#i-restart"/></svg>
+        </button>
+      </div>
+      <div class="ctl-row">
+        <button aria-label="Go to start" class="btn icon" id="restart" title="Go to start" type="button">
+          <svg class="i"><use href="#i-restart"/></svg>
+        </button>
+        <button class="btn primary" id="play" type="button">
+          <svg class="i sm"><use href="#i-play"/></svg>Play
+        </button>
+        <button class="btn on" id="loopBtn" title="Repeat automatically" type="button">
+          <svg class="i sm"><use href="#i-loop"/></svg>
+          <span class="hide-sm" id="loopLabel">Loop</span>
+        </button>
+        <span class="time" id="timeLabel">0.00s / 0.00s</span>
+      </div>
+    </div>
+    <div id="timelineDock"></div>
+    <div id="sTransport">
+      <button aria-label="Play or pause" id="sPlay" type="button">
+        <svg class="i"><use href="#i-play"/></svg>
+      </button>
+      <input aria-label="Playback position" id="sSeek" max="1000" min="0" step="1" type="range" value="0">
+      <span id="sTime">00:00 · 00:00</span>
+    </div>
+    <div id="sPanel">
+      <section class="s-start" hidden id="sp-start">
+        <div class="s-start-title">Enter a MotionCraft link</div>
+        <div class="s-start-row">
+          <input aria-label="MotionCraft link" autocapitalize="off" id="sMotionCraftInput" inputmode="url" placeholder="/project/<id> or project link" spellcheck="false" type="url">
+          <button class="btn primary sm" id="sMotionCraftLoad" type="button">Open</button>
+        </div>
+        <div class="s-start-error" hidden id="sMotionCraftError"></div>
+      </section>
+      <section id="sp-media">
+        <div class="s-strip" id="sMediaStrip">
+          <div class="s-empty">Loading media...</div>
+        </div>
+        <div class="s-actions">
+          <button class="btn sm" id="sFillAll" type="button">
+            <svg class="i sm"><use href="#i-plus"/></svg>Select multiple photos at once
+          </button>
+        </div>
+      </section>
+      <section hidden id="sp-audio">
+        <div id="sAudioList" style="padding-top:12px">
+          <div class="s-empty" style="padding-left:14px">Loading audio...</div>
+        </div>
+      </section>
+      <section hidden id="sp-text">
+        <div class="s-strip" id="sTextStrip">
+          <div class="s-empty">Loading text...</div>
+        </div>
+        <div hidden id="sTextEditWrap">
+          <textarea aria-label="Layer text content" id="sTextEdit" placeholder="Text content" rows="2"></textarea>
+        </div>
+        <div class="s-sec" id="sFontHead">Font</div>
+        <div id="sFontBox"></div>
+      </section>
+    </div>
+    <nav aria-label="Simple menu" id="sTabs">
+      <button class="s-tab active" data-s="media" type="button">
+        <svg class="i"><use href="#i-film"/></svg><span>Media</span>
+      </button>
+      <button class="s-tab" data-s="audio" type="button">
+        <svg class="i"><use href="#i-music"/></svg><span>Audio</span>
+      </button>
+      <button class="s-tab" data-s="text" type="button">
+        <svg class="i"><use href="#i-type"/></svg><span>Text</span>
+      </button>
+    </nav>
+    <aside id="side">
+      <nav aria-label="Main menu" id="tabs" role="tablist">
+        <button aria-selected="true" class="tab-btn active" data-tab="project" role="tab" type="button">
+          <svg class="i"><use href="#i-file"/></svg><span>Project</span>
+        </button>
+        <button aria-selected="false" class="tab-btn" data-tab="media" role="tab" type="button">
+          <svg class="i"><use href="#i-image"/></svg><span>Media</span>
+        </button>
+        <button aria-selected="false" class="tab-btn" data-tab="audio" role="tab" type="button">
+          <svg class="i"><use href="#i-music"/></svg><span>Audio</span>
+        </button>
+        <button aria-selected="false" class="tab-btn" data-tab="layer" role="tab" type="button">
+          <svg class="i"><use href="#i-layers"/></svg><span>Layer</span>
+        </button>
+        <button aria-selected="false" class="tab-btn" data-tab="export" role="tab" type="button">
+          <svg class="i"><use href="#i-film"/></svg><span>Export</span>
+        </button>
+      </nav>
+      <!-- #panes content (Project/Media/Audio/Layer/Export panels) is loaded
+           synchronously from partials/panel.js, before main.js runs. -->
+      <div id="panes"></div>
+      <script src="./partials/panel.js"></script>
+    </aside>
+  </div>
+  <!-- All dialogs are loaded synchronously from partials/dialog.js at this
+       position, before main.js runs. -->
+  <div hidden id="dialogMount"></div>
+  <script src="./partials/dialog.js"></script>
+  <div id="bootError" style="display:none;position:fixed;inset:12px;z-index:99999;background:#141414;color:#ececec;border:1px solid #3a3a3a;border-radius:12px;padding:14px;font:13px/1.45 monospace;white-space:pre-wrap;overflow:auto;"><b>MotionCraft failed to start</b>
+<span id="bootErrorText"></span></div>
+  <script>
+    (() => {
+      const show = message => {
+        const box = document.getElementById('bootError');
+        const text = document.getElementById('bootErrorText');
+        if (!box || !text) return;
+        text.textContent = '\n' + String(message && (message.stack || message.message || message) || 'Unknown error');
+        box.style.display = 'block';
+      };
+      window.addEventListener('error', event => show(event.error || event.message));
+      window.addEventListener('unhandledrejection', event => show(event.reason));
+    })();
+  </script>
+  <script src="./src/main.js" type="module"></script>
+</body>
+</html>

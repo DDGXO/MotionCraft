@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.pixel-transform" title="Pixel Transform" summary="Shifts, rotates, and resizes the content as pixels, sampling method selectable." family="motion" keywords="transform">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="sizeFactor" value="1" minimum="0.01" maximum="50.0" increment="0.01" label="Size Factor" />
+    <numeric key="tiltAngle" value="0.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <vector2 key="shiftAmount" label="Shift Amount" />
+    <toggle key="limitToLayer" label="Limit to Layer" value="false" />
+    <numeric key="opacity" value="1.0" minimum="0" maximum="1" increment="0.01" label="Opacity" valueKind="percentage" />
+    <numeric key="filledOutput" value="0.0" minimum="0.0" maximum="1.0" label="Filled Output" valueKind="percentage" increment="0.01" />
+    <choice key="samplingMethod" value="1" label="Sampling Method">
+      <option label="Nearest Sample" value="0" />
+      <option label="Straight Line" value="1" />
+    </choice>
+  </settings>
+  <program programKind="fragment"><![CDATA[
+    vec4 layerOver(vec4 below, vec4 above) {
+      return above + below * (1.0 - above.a);
+    }
+    void main() {
+      float aspect = layerSizePixels.x / layerSizePixels.y;
+      vec2 local = layerUv - shiftAmount * vec2(0.002, -0.002)
+        - vec2(0.5);
+      local.x *= aspect;
+      float turn = -radians(tiltAngle);
+      vec2 basis = vec2(cos(turn), sin(turn));
+      local = vec2(dot(local, vec2(basis.x, -basis.y)),
+        dot(local, vec2(basis.y, basis.x)));
+      local /= sizeFactor;
+      local.x /= aspect;
+      vec2 at = (vec4(local + 0.5, 0.0, 1.0)
+        * layerToScreenMatrix).xy;
+      if (samplingMethod == 0) {
+        at = (floor(at * screenSizePixels) + 0.5) / screenSizePixels;
+      }
+      vec4 changed = sampleTexture(sourceLayer.image, at);
+      if (limitToLayer) {
+        vec4 plain = sampleTexture(sourceLayer.image, screenUv);
+        gl_FragColor = layerOver(plain * filledOutput,
+          changed * plain.a * opacity);
+      } else if (filledOutput > 0.0001) {
+        vec4 plain = sampleTexture(sourceLayer.image, screenUv);
+        gl_FragColor = layerOver(plain * filledOutput,
+          changed * opacity);
+      } else {
+        gl_FragColor = changed * opacity;
+      }
+    }
+]]></program>
+</effectDefinition>

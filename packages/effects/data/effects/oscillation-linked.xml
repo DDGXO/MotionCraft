@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.oscillation-linked" title="Oscillation Linked" summary="Swings the layer sideways, nearer and farther, or orbiting, following frequency and waveform." family="motion" keywords="transform,auto,shake,linked,camera">
+    <settings>
+        <choice key="heading" value="0" label="Heading">
+            <option label="Tilt Angle" value="0" activates="tiltAngle" />
+            <option label="Depth Amount" value="1" />
+            <option label="Orbit Path" value="2" activates="tiltAngle" />
+        </choice>
+        <numeric key="tiltAngle" value="45" minimum="-3600.0" maximum="3600.0" increment="0.1" label="Tilt Angle" valueKind="degrees" initiallyEnabled="false" />
+        <numeric key="repetitionRate" value="2.0" minimum="0.0" maximum="16.0" increment="0.01" label="Repetition Rate" valueKind="hertz" />
+        <numeric key="vectorMagnitude" value="25" minimum="0" maximum="4000" increment="1" label="Vector Magnitude" />
+        <choice key="waveAmount" value="0" label="Wave Amount">
+            <option label="Sine Curve" value="0" />
+            <option label="Triangle Wave" value="1" />
+        </choice>
+        <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const cycles = settings.repetitionRate;
+  const offset = settings.cycleOffset;
+  const waveAt = (shift) => settings.waveAmount === 0
+    ? Math.sin((cycles + shift) * 2 * 3.14159)
+    : motioncraftScript.triangle(cycles + 2 * shift);
+  const place = layer.transform.location;
+  const primary = waveAt(offset) * settings.vectorMagnitude;
+  if (settings.heading === 1) {
+    place.z += primary;
+    return layer;
+  }
+  const heading = (90 - settings.tiltAngle) * Math.PI / 180;
+  place.x += Math.sin(heading) * primary;
+  place.y += Math.cos(heading) * primary;
+  if (settings.heading === 2) {
+    const companion = settings.waveAmount === 0
+      ? waveAt(offset + 0.25)
+      : motioncraftScript.triangle(cycles + 2 * offset + 0.25);
+    place.z += companion * settings.vectorMagnitude;
+  }
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

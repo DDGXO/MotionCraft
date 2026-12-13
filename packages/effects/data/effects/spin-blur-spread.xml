@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.spin-blur-spread" title="Spin Blur Spread" summary="Colour smeared along arcs circling a centre point, spread widening with the sweep." family="soft-focus" keywords="blur">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector2 key="middlePoint" label="Middle Point" />
+<numeric key="tiltAngle" value="5" minimum="0.0" maximum="60.0" label="Tilt Angle" increment="0.1" valueKind="degrees" />
+</settings>
+<program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+void main() {
+  vec2 imageSize = textureSizeOf(sourceLayer.dimensions);
+  vec2 centreLayer = vec2(0.5 + middlePoint.x / 500.0, 0.5 - middlePoint.y / 500.0);
+  vec2 centre = layerPointToScreen(centreLayer);
+  vec2 arm = screenUv.st - centre;
+  arm.y *= imageSize.y / imageSize.x;
+  float sweep = tiltAngle * 0.0174533;
+  float arcPixels = abs(sweep) * length(arm) * imageSize.x;
+  int taps = int(clamp(arcPixels, 1.01, 100.01));
+  vec4 acc = sampleTexture(sourceLayer.image, screenUv.st);
+  for (int i = 1; i < taps; i++) {
+    float turn = sweep * (float(i) / float(taps) - 0.5);
+    float c = cos(turn); float s = sin(turn);
+    vec2 rotated = vec2(arm.x * c + arm.y * s, arm.y * c - arm.x * s);
+    rotated.y *= imageSize.x / imageSize.y;
+    acc += sampleTexture(sourceLayer.image, centre + rotated);
+  }
+  gl_FragColor = acc / float(taps);
+}
+]]></program>
+</effectDefinition>

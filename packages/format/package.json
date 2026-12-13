@@ -1,0 +1,11 @@
+{
+  "name": "@motioncraft/format",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "MotionCraft native project format, easing, and geometry.",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

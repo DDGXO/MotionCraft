@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.speckle-dissolve" title="Speckle Dissolve" summary="Deletes pixels at random in growing proportion, like grains dissolving away." family="cutout" keywords="opacity,visibility,random,noise,glitch">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.75" minimum="0.0" maximum="1.0" increment="0.005" label="Effect Power" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float grainRoll(vec2 cell) {
+    float rolled = sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453;
+    return rolled - floor(rolled);
+}
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec2 flippedUv = vec2(screenUv.x, 1.0 - screenUv.y);
+    vec2 pixelPoint = floor(flippedUv * screenSizePixels - layerCenterPixels);
+    vec2 cell = pixelPoint / layerSizePixels;
+    float seedScale = 2.7 + mod(randomSeed * 3197.3791, 2.8);
+    float keep = grainRoll(cell * seedScale) >= effectPower ? 1.0 : 0.0;
+    gl_FragColor = pixel * keep;
+}
+]]></program>
+</effectDefinition>

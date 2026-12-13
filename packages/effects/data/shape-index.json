@@ -1,0 +1,21 @@
+{
+ "motioncraft.shape.rectangle": "rectangle.xml",
+ "motioncraft.shape.rounded-rectangle": "rounded-rectangle.xml",
+ "motioncraft.shape.circle": "circle.xml",
+ "motioncraft.shape.triangle": "triangle.xml",
+ "motioncraft.shape.polygon": "polygon.xml",
+ "motioncraft.shape.pentagon": "pentagon.xml",
+ "motioncraft.shape.quadrilateral": "quadrilateral.xml",
+ "motioncraft.shape.line": "line.xml",
+ "motioncraft.shape.thick-line": "thick-line.xml",
+ "motioncraft.shape.plus-sign": "plus-sign.xml",
+ "motioncraft.shape.arrow-shape": "arrow-shape.xml",
+ "motioncraft.shape.arc-segment": "arc-segment.xml",
+ "motioncraft.shape.pie-slice": "pie-slice.xml",
+ "motioncraft.shape.crescent-moon": "crescent-moon.xml",
+ "motioncraft.shape.teardrop": "teardrop.xml",
+ "motioncraft.shape.star": "star.xml",
+ "motioncraft.shape.multi-petal": "multi-petal.xml",
+ "motioncraft.shape.stamp-edge": "stamp-edge.xml",
+ "motioncraft.shape.speech-callout": "speech-callout.xml"
+}

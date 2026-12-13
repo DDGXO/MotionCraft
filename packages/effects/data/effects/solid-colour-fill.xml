@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.solid-colour-fill" title="Solid Colour Fill" summary="Fills the shape with one flat colour, or blends it through multiply and screen." family="colour-lab" keywords="colour">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+<numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+<choice key="mixingMethod" label="Mixing Method">
+<option label="Standard" value="0" /><option label="Multiply Amount" value="1" /><option label="Screen Blend" value="2" />
+</choice>
+</settings>
+<program programKind="fragment"><![CDATA[
+void main() {
+    vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = pixel.rgb / max(pixel.a, 0.00001);
+    vec3 painted = chosenColour.rgb;
+    if (mixingMethod == 1) painted = straight * chosenColour.rgb;
+    else if (mixingMethod == 2) painted = straight + chosenColour.rgb - straight * chosenColour.rgb;
+    gl_FragColor = mix(pixel, vec4(painted, 1.0) * pixel.a, opacity);
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.soft-edge-feather" title="Soft Edge Feather" summary="Spreads the alpha outward so the shape boundary stops being sharp." family="cutout" keywords="opacity,visibility">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="downsampleBuffer1" sourceKind="passBuffer" downscaleFactor="2" />
+<media key="downsampleBuffer2" sourceKind="passBuffer" downscaleFactor="4" />
+<media key="horizontalBlurBuffer" sourceKind="passBuffer" downscaleFactor="4" />
+<numeric key="effectPower" value="0.15" minimum="0.0" maximum="2.0" label="Effect Power" increment="0.005" />
+<range key="passCount" value="3" minimum="1" maximum="5" label="Pass Count" valueKind="wholeNumber" increment="1" />
+</settings>
+<repeat setting="passCount" />
+<renderPasses><renderPass writesTo="downsampleBuffer1" /><renderPass writesTo="downsampleBuffer2" /><renderPass writesTo="horizontalBlurBuffer" /><renderPass /></renderPasses>
+<program programKind="fragment"><![CDATA[
+vec4 boxSpread(sampler2D tex, vec2 uv, vec2 direction, vec2 texSize) {
+    int taps = int(clamp(length(direction * texSize), 2.01, 100.01));
+    vec4 total = sampleTexture(tex, uv);
+    int i = 1;
+    while (i < taps) {
+        vec2 offset = direction * (float(i) / float(max(taps - 1, 1)));
+        total += sampleTexture(tex, uv + offset) + sampleTexture(tex, uv - offset);
+        i++;
+    }
+    return total / float(taps * 2 - 1);
+}
+void main() {
+    if (effectPower <= 0.005) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+        return;
+    }
+    float reach = effectPower / (4.0 * passCount);
+    if (passNumber == 0) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+    } else if (passNumber == 1) {
+        gl_FragColor = sampleTexture(downsampleBuffer1.image, screenUv);
+    } else if (passNumber == 2) {
+        gl_FragColor = boxSpread(downsampleBuffer2.image, screenUv.st,
+                                 vec2(reach, 0.0), vec2(downsampleBuffer2.dimensions));
+    } else {
+        vec4 soft = boxSpread(horizontalBlurBuffer.image, screenUv.st,
+                              vec2(0.0, -reach), vec2(horizontalBlurBuffer.dimensions));
+        vec4 original = sampleTexture(sourceLayer.image, screenUv);
+        gl_FragColor = original * (soft.a * soft.a);
+    }
+}
+]]></program>
+</effectDefinition>

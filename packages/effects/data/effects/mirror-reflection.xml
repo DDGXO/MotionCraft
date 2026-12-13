@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.mirror-reflection" title="Mirror Reflection" summary="Folds a mirrored copy over the layer, sideways or top to bottom, blended by mode." family="warp" keywords="distort" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <choice key="kind" value="0">
+            <option label="Horizontal Direction" value="0" />
+            <option label="Vertical Direction" value="1" />
+        </choice>
+        <choice key="mixingMethod" value="0" label="Mixing Method">
+            <option label="Standard" value="0" />
+            <option label="Over the Layer" value="3" />
+            <option label="Under the Layer" value="4" />
+            <option label="Multiply Amount" value="1" />
+            <option label="Screen Blend" value="2" />
+        </choice>
+        <numeric key="opacity" value="1.0" minimum="0" maximum="1" increment="0.001" label="Opacity" valueKind="percentage" />
+        <numeric key="shiftAmount" value="0.0" minimum="-2" maximum="2" increment="0.001" label="Shift Amount" valueKind="percentage" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        vec4 layerOver(vec4 below, vec4 above) {
+            return above + below * (1.0 - above.a);
+        }
+        void main() {
+            vec4 plain = sampleTexture(sourceLayer.image, screenUv);
+            vec2 folded = layerUv;
+            if (kind == 0) folded.x = 1.0 - folded.x + shiftAmount;
+            else folded.y = 1.0 - folded.y + shiftAmount;
+            vec2 at = (vec4(folded, 0.0, 1.0) * layerToScreenMatrix).xy;
+            vec4 mirrored = sampleTexture(sourceLayer.image, at);
+            vec3 straight = plain.rgb / max(plain.a, 0.00001);
+            vec4 combined = mirrored;
+            if (mixingMethod == 1) {
+                combined = vec4(straight * mirrored.rgb, 1.0) * plain.a;
+            } else if (mixingMethod == 2) {
+                vec3 screened = 1.0 - (1.0 - straight)
+                    * (1.0 - mirrored.rgb);
+                combined = vec4(screened, 1.0) * plain.a;
+            } else if (mixingMethod == 3) {
+                combined = layerOver(plain, mirrored);
+            } else if (mixingMethod == 4) {
+                combined = layerOver(mirrored, plain);
+            }
+            gl_FragColor = mix(plain, combined, opacity);
+        }
+]]></program>
+</effectDefinition>

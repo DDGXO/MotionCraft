@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.brightness-stamp" title="Brightness Stamp" summary="Paints the chosen colour with strength following image brightness, after clipping the range and bending its gamma." family="cutout" keywords="compositing,mask,masking,key">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color key="chosenColour" value="#FF5566" label="Chosen Colour" />
+        <numeric key="lowerClip" value="0.00" minimum="0.0" maximum="1" label="Lower Clip" />
+        <numeric key="upperClip" value="0.00" minimum="0.0" maximum="1" label="Upper Clip" />
+        <numeric key="gammaCorrection" value="1.0" minimum="0.01" maximum="9.99" label="Gamma Correction" increment="0.005" />
+        <toggle key="reverseOutput" value="false" label="Reverse Output" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+void main() {
+    vec4 source = sampleTexture(sourceLayer.image, screenUv);
+    vec3 straight = source.rgb / max(source.a, 0.000001);
+    float level = dot(straight, vec3(0.2126, 0.7152, 0.0722));
+    float top = max(1.0 - upperClip, lowerClip + 0.0001);
+    float weight = clamp((level - lowerClip) / (top - lowerClip), 0.0, 1.0);
+    weight = weight * exp2((1.0 / gammaCorrection - 1.0)
+        * log2(max(weight, 0.000000000001)));
+    if (reverseOutput) weight = 1.0 - weight;
+    gl_FragColor = chosenColour * (weight * source.a);
+}
+]]></program>
+</effectDefinition>

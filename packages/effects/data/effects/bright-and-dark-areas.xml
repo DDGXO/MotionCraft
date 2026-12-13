@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.bright-and-dark-areas" title="Bright and Dark Areas" summary="Raises or lowers the dark areas and the bright areas with two separate amounts." family="tone" keywords="colour,colourGrade">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="brightAreas" value="1.0" minimum="0.0" maximum="2.0" label="Bright Areas" increment="0.01" valueKind="percentage" />
+        <numeric key="darkAreas" value="1.0" minimum="0.0" maximum="2.0" label="Dark Areas" increment="0.01" valueKind="percentage" />
+    </settings>
+    <program programKind="fragment"><![CDATA[
+float bentCurve(float x, float power, float damping) {
+    float q = pow(x, power);
+    return q * (1.0 + damping * q);
+}
+void main() {
+    vec4 source = sampleTexture(sourceLayer.image, screenUv);
+    float level = dot(source.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float shadowLift = clamp(bentCurve(level, 1.0 / clamp(darkAreas, 1.0, 2.0), -0.76) - level, 0.0, 1.0);
+    float highlightDrop = clamp(1.0 - bentCurve(1.0 - level, 1.0 / (2.0 - brightAreas), -0.8) - level, -1.0, 0.0);
+    float target = level + shadowLift + highlightDrop;
+    vec3 result = source.rgb * (target / max(level, 0.000001));
+    float stretched = (level - 0.5) * 1.5 + 0.5;
+    float whitePull = pow(stretched, 3.0) * (clamp(brightAreas, 1.0, 2.0) - 1.0);
+    result += (vec3(1.0) - result) * whitePull;
+    float blackPull = pow(1.0 - stretched, 3.0) * (1.0 - clamp(darkAreas, 0.0, 1.0));
+    result *= 1.0 - blackPull;
+    gl_FragColor = vec4(result, source.a);
+}
+]]></program>
+</effectDefinition>

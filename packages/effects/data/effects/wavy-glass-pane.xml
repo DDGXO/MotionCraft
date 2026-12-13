@@ -1,0 +1,178 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.wavy-glass-pane" title="Wavy Glass Pane" summary="Bevelled glass surface: background refracted, split into colours, lit from a chosen source." family="warp" keywords="distort" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <media key="blurBuffer" sourceKind="passBuffer" />
+        <media key="surfaceBuffer" sourceKind="passBuffer" />
+        <numeric key="bevelAmount" value="0.1" minimum="0.0" maximum="2.0" increment="0.01" label="Bevel Amount" />
+        <numeric key="refractionAmount" value="5.0" minimum="-100.0" maximum="100.0" label="Refraction Amount" increment="0.1" />
+        <numeric key="colourFringing" value="5.0" minimum="-100.0" maximum="100.0" label="Colour Fringing" increment="0.1" />
+        <numeric key="featureScale" value="100.0" minimum="5.0" maximum="500.0" label="Feature Scale" increment="1" />
+        <range key="softeningSamples" value="2" minimum="1" maximum="20" label="Softening Samples" valueKind="wholeNumber" increment="1" />
+        <color key="chosenColour" value="#FF5566" label="Chosen Colour" />
+        <range key="mixAmount" value="0.0" minimum="0.0" maximum="1" label="Mix Amount" valueKind="percentage" />
+        <choice key="surfaceShading" value="1" label="Surface Shading">
+            <option label="No Fill" value="0" />
+            <option label="Point Lighting" value="1" />
+            <option label="Directional Lighting" value="2" />
+        </choice>
+        <numeric key="forceLevel" value="1.0" minimum="0" maximum="2" increment="0.001" label="Force Level" valueKind="percentage" />
+        <numeric key="glossLevel" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+        <numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="250.0" label="Highlight Strength" increment="0.5" />
+        <numeric key="ambientLight" value="0.1" minimum="0.0" maximum="1.0" label="Ambient Light" increment="0.01" />
+        <color key="chosenColour2" value="#FFFFFF" label="Chosen Colour" />
+        <vector2 key="heading" value="75,-75" label="Heading" />
+        <numeric key="heightAngle" value="100" minimum="-100" maximum="800" label="Height Angle" increment="0.5" />
+        <toggle key="useLayerBrightness" label="Use Layer Brightness" value="true" />
+        <numeric key="level" value="0.0" minimum="-1.0" maximum="1.0" increment="0.01" label="Level" valueKind="percentage" />
+        <numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+        <numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="blurBuffer" usesEffect="motioncraft.effect.soft-gaussian-blur" />
+        <renderPass writesTo="surfaceBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        float latticeValue(vec3 cell) {
+            return fract(sin(dot(cell,
+                vec3(127.1, 311.7, 74.7))) * 43758.5453);
+        }
+        float smoothField(vec3 point) {
+            vec3 cell = floor(point);
+            vec3 local = point - cell;
+            vec3 blend = local * local * (3.0 - 2.0 * local);
+            float low = mix(
+                mix(latticeValue(cell),
+                    latticeValue(cell + vec3(1.0, 0.0, 0.0)), blend.x),
+                mix(latticeValue(cell + vec3(0.0, 1.0, 0.0)),
+                    latticeValue(cell + vec3(1.0, 1.0, 0.0)), blend.x),
+                blend.y);
+            float high = mix(
+                mix(latticeValue(cell + vec3(0.0, 0.0, 1.0)),
+                    latticeValue(cell + vec3(1.0, 0.0, 1.0)), blend.x),
+                mix(latticeValue(cell + vec3(0.0, 1.0, 1.0)),
+                    latticeValue(cell + vec3(1.0, 1.0, 1.0)), blend.x),
+                blend.y);
+            return mix(low, high, blend.z) * 2.0 - 1.0;
+        }
+        float roughField(vec2 point, float moment) {
+            float total = 0.0;
+            float weight = 0.5;
+            vec2 walk = point;
+            for (int step = 0; step < 2; step++) {
+                total += weight * abs(smoothField(vec3(walk, moment)));
+                float turn = 0.3;
+                vec2 basis = vec2(cos(turn), sin(turn));
+                walk = vec2(dot(walk, vec2(basis.x, -basis.y)),
+                    dot(walk, vec2(basis.y, basis.x))) * 2.0;
+                weight *= 0.5;
+            }
+            return total;
+        }
+        float surfaceHeight(vec2 pixel) {
+            vec4 surface = sampleTexture(surfaceBuffer.image,
+                pixel / screenSizePixels);
+            float bright = dot(surface.rgb,
+                vec3(0.2126, 0.7152, 0.0722));
+            if (bevelAmount > 0.0) {
+                vec4 blurred = sampleTexture(blurBuffer.image,
+                    pixel / screenSizePixels);
+                bright = (bright + min(blurred.a, surface.a))
+                    * smoothstep(0.5, 1.0, blurred.a);
+            }
+            return bright;
+        }
+        vec4 tintedBackground(vec2 pixel, vec4 layer) {
+            vec4 tint = layer * (1.0 - chosenColour.a)
+                + vec4(chosenColour.rgb, 1.0) * chosenColour.a;
+            vec4 background = sampleTexture(compositionLayer.image,
+                pixel / screenSizePixels);
+            vec4 tinted = tint / max(tint.a, 0.0001) * background;
+            return background
+                + (tinted - background) * mixAmount * tint.a;
+        }
+        vec4 fringedSample(vec2 centre, vec2 shift, vec4 layer) {
+            vec4 total = vec4(0.0);
+            for (int step = 0; step < 7; step++) {
+                float factor = float(step) * 0.5 - 1.5;
+                vec4 weight = vec4(0.0, 0.0, 0.0, 0.2);
+                if (step == 0) weight.r = 0.2;
+                else if (step == 1) weight.r = 0.3;
+                else if (step == 2) weight.rg = vec2(0.5, 0.3333);
+                else if (step == 3) weight.g = 0.33333;
+                else if (step == 4) weight.gb = vec2(0.33333, 0.5);
+                else if (step == 5) weight.b = 0.3;
+                else weight.b = 0.2;
+                total += tintedBackground(centre + shift * factor,
+                    layer) * weight;
+            }
+            return total;
+        }
+        vec4 litSurface(vec4 colour, vec3 point, vec3 normal) {
+            if (surfaceShading == 0) return colour;
+            vec3 lamp = vec3(heading.x * 0.5, -heading.y * 0.5,
+                -heightAngle * 2.0);
+            vec3 anchor = surfaceShading == 1 ? point : vec3(0.0);
+            vec3 toLamp = normalize(lamp - anchor);
+            float facing = dot(normal, toLamp);
+            vec3 straight = colour.rgb / max(colour.a, 0.0001);
+            vec3 surface = straight * (ambientLight
+                + chosenColour2.rgb * facing * (1.0 - ambientLight));
+            surface *= forceLevel;
+            float sheen = glossLevel
+                * pow(facing, highlightStrength);
+            surface = surface * (1.0 - glossLevel * 0.1)
+                * (1.0 - sheen) + sheen;
+            return clamp(vec4(surface, 1.0), vec4(0.0), vec4(1.0))
+                * colour.a;
+        }
+        void main() {
+            vec4 layer = sampleTexture(sourceLayer.image, screenUv);
+            if (passNumber == 1) {
+                vec4 surface = layer;
+                if (!useLayerBrightness) {
+                    surface.rgb = vec3(surface.a);
+                }
+                if (abs(level) > 0.0001) {
+                    float aspect = layerSizePixels.x
+                        / layerSizePixels.y;
+                    vec2 field = layerUv * vec2(aspect, 1.0);
+                    float scale = 0.15 * sizeFactor;
+                    float rough = roughField(
+                        (field - vec2(0.5)) / scale + vec2(0.5),
+                        patternEvolution + 7391.935 * randomSeed);
+                    float dimming = level < 0.0
+                        ? rough * (-level / 3.0)
+                        : (1.0 - rough) * (level / 3.0);
+                    surface.rgb *= 1.0 - dimming;
+                }
+                gl_FragColor = surface;
+                return;
+            }
+            vec2 pixel = screenUv * screenSizePixels;
+            vec2 slope = vec2(0.0);
+            int count = int(softeningSamples);
+            for (int step = -count; step < count; step++) {
+                float n = float(step);
+                slope.x += surfaceHeight(pixel
+                        + vec2(2.0 * (n - 0.5), 0.0))
+                    - surfaceHeight(pixel + vec2(2.0 * n + 0.5, 0.0));
+                slope.y += surfaceHeight(pixel
+                        + vec2(0.0, 2.0 * (n - 0.5)))
+                    - surfaceHeight(pixel + vec2(0.0, 2.0 * n + 0.5));
+            }
+            slope /= softeningSamples;
+            vec3 point = vec3(slope, -0.5);
+            vec4 result = fringedSample(
+                pixel + slope * featureScale * refractionAmount,
+                slope * featureScale * colourFringing, layer);
+            result.a = 1.0;
+            result = clamp(result, vec4(0.0), vec4(1.0));
+            gl_FragColor = litSurface(result, point,
+                normalize(point)) * layer.a;
+        }
+]]></program>
+</effectDefinition>

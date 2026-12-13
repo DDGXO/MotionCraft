@@ -1,0 +1,68 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.panorama-combined-view" title="Panorama Combined View" summary="Full sphere image re-aimed by viewing direction, or flattened into an ordinary camera view." family="warp" allowsOverdraw="false">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <rotation key="facing" label="Facing" />
+    <vector3 key="turnAngle" label="Turn Angle" valueKind="rotationAngles" />
+    <toggle key="flattenAmount" value="false" label="Flatten Amount" />
+    <numeric key="distanceAmount" value="1.0" minimum="0.2" maximum="2.0" increment="0.01" label="Distance Amount" />
+    <numeric key="horizontalSize" value="16.0" minimum="1.0" maximum="32.0" increment="1.0" label="Horizontal Size" />
+    <numeric key="verticalSize" value="9.0" minimum="1.0" maximum="32.0" increment="1.0" label="Vertical Size" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    vec3 swingAround(vec3 direction, vec3 axis, float turn) {
+      float halfTurn = turn * 0.5;
+      vec3 swing = axis * sin(halfTurn);
+      vec3 crossed = cross(swing, direction)
+        + cos(halfTurn) * direction;
+      return direction + 2.0 * cross(swing, crossed);
+    }
+    vec3 orientDirection(vec3 direction) {
+      vec3 turned = (vec4(direction, 0.0) * facing).xyz;
+      vec3 angles = turnAngle * 0.0174533;
+      turned = swingAround(turned, vec3(0.0, 0.0, 1.0), -angles.z);
+      turned = swingAround(turned, vec3(1.0, 0.0, 0.0), -angles.x);
+      turned = swingAround(turned, vec3(0.0, 1.0, 0.0), -angles.y);
+      return turned;
+    }
+    vec4 sampleLayerPoint(vec2 point) {
+      vec2 at = (vec4(point, 0.0, 1.0) * layerToScreenMatrix).xy;
+      return sampleTexture(sourceLayer.image, at);
+    }
+
+    void main() {
+      float pi = 3.141592653589793;
+      vec2 point = layerUv;
+      if (!flattenAmount) {
+        float longitude = point.x * 2.0 * pi;
+        float latitude = asin((point.y - 0.5) * 2.0);
+        float ring = cos(latitude);
+        vec3 sphere = vec3(cos(longitude) * ring,
+          sin(longitude) * ring, sin(latitude));
+        vec3 turned = orientDirection(sphere);
+        float newLongitude = atan(turned.y, turned.x);
+        if (newLongitude < 0.0) newLongitude += 2.0 * pi;
+        vec2 source = vec2(newLongitude / (2.0 * pi),
+          turned.z * 0.5 + 0.5);
+        vec2 inside = step(vec2(0.0), point) * step(point, vec2(1.0));
+        gl_FragColor = sampleLayerPoint(source) * inside.x * inside.y;
+        return;
+      }
+      vec2 centred = point * 2.0 - 1.0;
+      vec2 viewSlope = vec2(tan(radians(60.0)), tan(radians(30.0)));
+      vec3 ray = normalize(vec3(centred * viewSlope,
+        1.0 / distanceAmount));
+      vec3 turned = orientDirection(ray);
+      vec2 imageSize = textureSizeOf(sourceLayer.dimensions);
+      float imageRatio = imageSize.y / imageSize.x;
+      float outputRatio = verticalSize / horizontalSize;
+      vec2 cut = imageRatio > outputRatio
+        ? vec2(0.0, 0.5 * (1.0 - outputRatio / imageRatio))
+        : vec2(0.5 * (1.0 - imageRatio / outputRatio), 0.0);
+      vec2 source = vec2(atan(turned.z, turned.x) + pi,
+        acos(-turned.y)) / vec2(2.0 * pi, pi);
+      vec2 inside = step(cut, point) * step(point, vec2(1.0) - cut);
+      gl_FragColor = sampleLayerPoint(source) * inside.x * inside.y;
+    }
+]]></program>
+</effectDefinition>

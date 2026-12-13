@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.light-rays" title="Light Rays" summary="Pulls bright light into beams radiating from a centre point, quality settable." family="glow-shadow" keywords="colour">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="extent" value="0.15" minimum="0.0" maximum="4.0" increment="0.01" label="Extent" />
+        <numeric key="forceLevel" value="1.0" minimum="0.0" maximum="5.0" increment="0.01" label="Force Level" />
+        <numeric key="cutoffLevel" value="0.6" minimum="0.0" maximum="1.0" increment="0.01" label="Cutoff Level" />
+        <color key="cutoffAdd" value="#000000" label="Cutoff Add" />
+        <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+        <range key="mixAmount" value="0.00" minimum="0.0" maximum="1" label="Mix Amount" valueKind="percentage" />
+        <range key="renderQuality" value="150.0" minimum="10.0" maximum="800.0" increment="1" label="Render Quality" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float excessLevel(vec3 c) {
+    return dot(c - cutoffAdd.rgb, vec3(0.2126, 0.7152, 0.0722));
+}
+void main() {
+    vec2 texel = 1.0 / textureSizeOf(sourceLayer.dimensions);
+    vec2 centreLayer = vec2(0.5 + middlePoint.x / 500.0, 0.5 - middlePoint.y / 500.0);
+    vec2 centreScreen = (vec4(centreLayer, 0.0, 1.0) * layerToScreenMatrix).xy;
+    vec2 direction = screenUv.st - centreScreen;
+    float reach = length(extent * 0.5 / texel) * length(layerUv.st - centreLayer);
+    vec2 stepUv = normalize(direction + vec2(0.000001)) * texel * reach;
+    vec2 adjuster = screenSizePixels.y > screenSizePixels.x
+        ? vec2(screenSizePixels.x / screenSizePixels.y, 1.0)
+        : vec2(1.0, screenSizePixels.y / screenSizePixels.x);
+    int count = int(renderQuality);
+    vec4 accumulated = vec4(0.0);
+    int i = 1;
+    while (i < count) {
+        float part = float(i) / float(count - 1);
+        vec4 sampleValue = sampleTexture(sourceLayer.image, screenUv.st - stepUv * adjuster * part);
+        if (excessLevel(sampleValue.rgb) > cutoffLevel) {
+            accumulated += mix(sampleValue, chosenColour, mixAmount) * (1.0 - part);
+        }
+        i++;
+    }
+    vec4 base = sampleTexture(sourceLayer.image, screenUv.st);
+    gl_FragColor = base + accumulated * (forceLevel / float(count));
+}
+]]></program>
+</effectDefinition>

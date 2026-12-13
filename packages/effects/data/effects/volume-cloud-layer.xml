@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.volume-cloud-layer" title="Volume Cloud Layer" summary="Marches from the camera through fractal noise, shading each step toward the lamp." family="patterns">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector3 key="cameraPlacement" value="0.,100.,-100." label="Camera Placement" increment="0.01" />
+    <numeric key="thickness" value="0.0" minimum="0.0" maximum="1.0" label="Thickness" valueKind="percentage" increment="0.01" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    <color key="darkAreas" value="#000000" label="Dark Areas" />
+    <color key="lightAmount" value="#FFFFFF" label="Light Amount" />
+    <numeric key="filledOutput" value="0.0" minimum="0.0" maximum="1.0" label="Filled Output" valueKind="percentage" increment="0.01" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Volumetric clouds: march from the camera through fractal value
+    // noise, shading each step by the density change toward the lamp.
+    float latticeValue(vec3 corner) {
+        vec3 scrambled = fract((corner + vec3(randomSeed * 37.0,
+                                              randomSeed * 17.0,
+                                              randomSeed * 23.0))
+                               * vec3(0.1031, 0.1137, 0.0973));
+        scrambled += dot(scrambled, scrambled.yzx + 31.71);
+        return fract((scrambled.x + scrambled.y) * scrambled.z);
+    }
+
+    float valueField(vec3 point) {
+        vec3 cell = floor(point);
+        vec3 local = fract(point);
+        vec3 curve = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+        float result = 0.0;
+        for (int dz = 0; dz <= 1; dz++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                for (int dx = 0; dx <= 1; dx++) {
+                    vec3 offset = vec3(float(dx), float(dy), float(dz));
+                    vec3 weight = mix(1.0 - curve, curve, offset);
+                    result += weight.x * weight.y * weight.z
+                            * latticeValue(cell + offset);
+                }
+            }
+        }
+        return result;
+    }
+
+    float cloudDensity(vec3 point) {
+        float total = 0.0;
+        float amplitude = 0.5;
+        for (int octave = 0; octave < 4; octave++) {
+            total += amplitude * valueField(point);
+            point *= 2.0;
+            amplitude *= 0.5;
+        }
+        return max(0.0, total - thickness);
+    }
+
+    vec4 compositeOver(vec4 under, vec4 top) {
+        return under * (1.0 - top.a) + top;
+    }
+
+    void main() {
+        vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+        vec2 screenPoint = layerUv - 0.5;
+        screenPoint.x *= layerSizePixels.x / layerSizePixels.y;
+        vec3 eye = cameraPlacement / 100.0;
+        vec3 marchStep = normalize(vec3(screenPoint, 1.0)) * 6.0 / 50.0;
+        vec3 lamp = vec3(20.0, 120.0, -200.5);
+        vec4 cloud = vec4(0.0);
+        for (int stepIndex = 0; stepIndex < 50; stepIndex++) {
+            vec3 point = eye + marchStep * float(stepIndex);
+            float density = cloudDensity(point);
+            vec3 towardLamp = normalize(lamp - point);
+            float lightDifference = density
+                                  - cloudDensity(point + towardLamp * marchStep);
+            vec4 stepColour = mix(lightAmount, darkAreas,
+                                  lightDifference * 6.0 - thickness);
+            float remaining = 1.0 - float(stepIndex) / 50.0;
+            density *= smoothstep(0.2, 0.5, remaining);
+            cloud = compositeOver(stepColour * density, cloud);
+        }
+        gl_FragColor = compositeOver(origin * filledOutput, cloud * origin.a);
+    }
+    ]]></program>
+</effectDefinition>

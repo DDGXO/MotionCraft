@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.gradient-shift-warp" title="Gradient Shift Warp" summary="Shifts the background along the direction brightness changes, like textured glass laid over it." family="warp">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="compositionLayer" sourceKind="composition" />
+<numeric key="effectPower" value="0.1" minimum="-100" maximum="100" increment="0.001" label="Effect Power" />
+<numeric key="softening" value="1." minimum="0.125" maximum="5." increment="0.01" label="Softening" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float brightnessOf(vec4 pixel) {
+  vec3 weighted = pixel.rgb * vec3(0.2126, 0.7152, 0.0722);
+  return sqrt(dot(weighted, weighted));
+}
+void main() {
+  vec2 reach = softening * 24.0 / textureSizeOf(sourceLayer.dimensions);
+  vec4 west = sampleTexture(sourceLayer.image, screenUv - vec2(reach.x, 0.0));
+  vec4 east = sampleTexture(sourceLayer.image, screenUv + vec2(reach.x, 0.0));
+  vec4 south = sampleTexture(sourceLayer.image, screenUv - vec2(0.0, reach.y));
+  vec4 north = sampleTexture(sourceLayer.image, screenUv + vec2(0.0, reach.y));
+  vec2 slope = vec2(brightnessOf(east) - brightnessOf(west),
+    brightnessOf(north) - brightnessOf(south)) / (2.0 * reach);
+  vec2 heading = slope + vec2(1e-8);
+  heading /= sqrt(dot(heading, heading));
+  float coverage = min(min(west.a, east.a), min(north.a, south.a));
+  vec2 at = screenUv + heading * effectPower;
+  gl_FragColor = sampleTexture(compositionLayer.image, at) * coverage;
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.thick-line" title="Thick Line" summary="Filled bar between two endpoints, width set sideways from the run.">
+  <settings>
+    <vector2 key="startingPoint" label="Starting Point" value="0,0" />
+    <vector2 key="endingPoint" label="Ending Point" value="250,-250" />
+    <numeric key="horizontalSize" minimum="0" maximum="2000" value="40" increment="1" label="Horizontal Size" />
+  </settings>
+  <anchor key="s" setting="startingPoint" anchorKind="plane" marker="dotMarker" />
+  <anchor key="e" setting="endingPoint" anchorKind="plane" marker="hollowDot" />
+  <anchor key="lw" setting="horizontalSize" anchorKind="axisDirection" presentation="squareMarker" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // Corners are centre plus or minus half the run, plus or minus
+    // the sideways offset: four sign combinations around the middle.
+    function frameOf(settings) {
+      const a = settings.startingPoint, b = settings.endingPoint;
+      const runX = b.x - a.x, runY = b.y - a.y;
+      const length = Math.hypot(runX, runY) || 1;
+      return {
+        centre: [(a.x + b.x) / 2, (a.y + b.y) / 2],
+        halfRun: [runX / 2, runY / 2],
+        sideways: [-runY / length, runX / length],
+        run: [runX, runY]
+      };
+    }
+    function buildAnchors(settings) {
+      const frame = frameOf(settings);
+      const a = settings.startingPoint;
+      return {
+        s: settings.startingPoint,
+        e: settings.endingPoint,
+        lw: {
+          x: a.x + frame.run[0] / 3 + frame.sideways[0] * settings.horizontalSize,
+          y: a.y + frame.run[1] / 3 + frame.sideways[1] * settings.horizontalSize,
+          axis: frame.sideways
+        }
+      };
+    }
+    function buildOutline(settings) {
+      const frame = frameOf(settings);
+      const offset = [frame.sideways[0] * settings.horizontalSize,
+                      frame.sideways[1] * settings.horizontalSize];
+      const corner = (runSign, sideSign) => [
+        frame.centre[0] + runSign * frame.halfRun[0] + sideSign * offset[0],
+        frame.centre[1] + runSign * frame.halfRun[1] + sideSign * offset[1]
+      ];
+      return [corner(-1, 1), corner(-1, -1), corner(1, -1), corner(1, 1), { closed: true }];
+    }
+  ]]></behavior>
+</shapeDefinition>

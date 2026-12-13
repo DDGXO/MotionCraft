@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.part-shake" title="Part Shake" summary="Shakes parts of the layer separately with set strength and pattern evolution." family="motion">
+<settings>
+<numeric key="vectorMagnitude" value="10.0" minimum="0.0" maximum="1000.0" increment="0.1" label="Vector Magnitude" />
+<numeric key="patternEvolution" minimum="0" maximum="2000" increment="0.01" value="0" label="Pattern Evolution" />
+</settings>
+<behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+  const geometry = layer.geometry || {};
+  const outline = geometry.outline || [];
+  const parts = Math.max(1, Math.min(8, outline.length));
+  const moment = settings.patternEvolution;
+  let pushX = 0;
+  let pushY = 0;
+  for (let part = 0; part < parts; part++) {
+    pushX += motioncraftScript.simplexNoise(
+      part * 17.31, moment * 0.37, part * 91.7);
+    pushY += motioncraftScript.simplexNoise(
+      moment * 0.41, part * 23.97, part * 57.3);
+  }
+  const strength = settings.vectorMagnitude / parts;
+  layer.transform.location.x += pushX * strength;
+  layer.transform.location.y += pushY * strength;
+  layer.transform.angle += motioncraftScript.simplexNoise(
+    moment * 0.29, 3.7, 11.1) * settings.vectorMagnitude * 0.02;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

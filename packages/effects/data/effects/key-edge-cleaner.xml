@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.key-edge-cleaner" title="Key Edge Cleaner" summary="Replaces leftover key colour at the edge with neighbouring colour stretched outward." keywords="key,masking,mask" family="cutout">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<media key="blurLayer" sourceKind="passBuffer" />
+<media key="horizontalStreakBuffer" sourceKind="passBuffer" />
+<media key="verticalStreakBuffer" sourceKind="passBuffer" />
+<numeric key="effectPower" value="0.02" minimum="0.0" maximum="2.0" increment="0.01" label="Effect Power" />
+</settings>
+<renderPasses>
+<renderPass writesTo="blurLayer" usesEffect="motioncraft.effect.soft-gaussian-blur" />
+<renderPass writesTo="horizontalStreakBuffer" />
+<renderPass writesTo="verticalStreakBuffer" />
+<renderPass />
+</renderPasses>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+vec3 splitColour(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    return vec3(y, 0.492 * (c.b - y), 0.877 * (c.r - y));
+}
+vec3 joinColour(vec3 t) {
+    float r = t.x + t.z / 0.877;
+    float b = t.x + t.y / 0.492;
+    float g = (t.x - 0.299 * r - 0.114 * b) / 0.587;
+    return vec3(r, g, b);
+}
+
+vec4 overComposite(vec4 under, vec4 top) {
+    return under * (1.0 - top.a) + top;
+}
+vec4 streakSpread(vec2 direction) {
+    float texel = direction.x != 0.0 ? 1.0 / screenSizePixels.x : 1.0 / screenSizePixels.y;
+    float span = effectPower * 0.05;
+    int samples = int(clamp(span / texel, 1.01, 100.01));
+    vec4 accumulated = vec4(0.0);
+    for (int i = 1; i < samples; i++) {
+        float offset = span * (float(i) / float(samples - 1) - 0.5);
+        vec2 at = screenUv + direction * offset;
+        vec4 sampled = passNumber == 1 ? sampleTexture(blurLayer.image, at)
+                                       : sampleTexture(horizontalStreakBuffer.image, at);
+        accumulated = offset < 0.0 ? overComposite(accumulated, sampled)
+                                   : overComposite(sampled, accumulated);
+    }
+    return accumulated;
+}
+void main() {
+    if (passNumber == 1 || passNumber == 2) {
+        vec4 spread = overComposite(streakSpread(vec2(1.0, 0.0)),
+                                    streakSpread(vec2(0.0, 1.0)));
+        gl_FragColor = overComposite(spread, sampleTexture(blurLayer.image, screenUv));
+        return;
+    }
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    vec4 blurred = sampleTexture(blurLayer.image, screenUv);
+    float fillShare = clamp((1.0 - blurred.a) * 2.0, 0.0, 1.0) * base.a;
+    vec4 fill = sampleTexture(verticalStreakBuffer.image, screenUv) * fillShare;
+    vec3 fillParts = splitColour(fill.rgb / max(fill.a, 0.00001));
+    fillParts.x = splitColour(base.rgb / max(base.a, 0.00001)).x;
+    fill = vec4(joinColour(fillParts), 1.0) * fill.a;
+    gl_FragColor = overComposite(base, fill);
+}
+]]></program>
+</effectDefinition>

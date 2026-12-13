@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.text-letter-spacing" title="Text Letter Spacing" summary="Adjusts the gap between letters and the gap between lines in text." family="words" keywords="text">
+  <settings>
+    <numeric key="letterGap" value="0.0" minimum="-10.0" maximum="10.0" valueKind="percentage" increment="0.01" label="Letter Gap" />
+    <numeric key="lineGap" value="1.0" minimum="0.0" maximum="9.999" valueKind="percentage" increment="0.001" label="Line Gap" />
+  </settings>
+</effectDefinition>

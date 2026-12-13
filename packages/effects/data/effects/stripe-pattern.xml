@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.stripe-pattern" title="Stripe Pattern" summary="Repeating stripes along a tilted axis, softened edges, optionally holing the layer." family="patterns" keywords="procedural,pattern">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <numeric key="quantity" value="10.0" minimum="0.5" maximum="200.0" label="Quantity" increment="0.1" />
+    <numeric key="horizontalSize" value="0.5" minimum="0.0" maximum="1.0" label="Horizontal Size" increment="0.01" />
+    <numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+    <numeric key="cycleOffset" value="0.0" minimum="0.0" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+    <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+    <toggle key="cutOut" value="false" label="Cut Out" />
+    <numeric key="softening" value="0.01" minimum="0.0" maximum="0.5" label="Softening" />
+    <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Repeating stripes along a tilted axis, softened at both edges.
+    vec2 patternPoint() {
+        if (screenCoordinates) {
+            vec2 point = vec2(screenUv.x, 1.0 - screenUv.y) - 0.5;
+            point.x *= screenSizePixels.x / screenSizePixels.y;
+            return point;
+        }
+        vec2 pixelPoint = vec2(screenUv.x, 1.0 - screenUv.y) * screenSizePixels;
+        return (pixelPoint - layerCenterPixels) / length(layerSizePixels);
+    }
+
+    void main() {
+        vec4 origin = sampleTexture(sourceLayer.image, screenUv);
+        vec2 point = patternPoint();
+        float angle = tiltAngle * 0.0174533;
+        float alongAxis = dot(point, vec2(sin(angle), -cos(angle)));
+        float cycle = fract(alongAxis * quantity + cycleOffset);
+        float stripe = smoothstep(horizontalSize, horizontalSize - softening, cycle)
+                     * smoothstep(0.0, softening, cycle);
+        if (cutOut) {
+            gl_FragColor = origin * (1.0 - stripe);
+        } else {
+            vec4 layer = chosenColour * stripe * origin.a;
+            gl_FragColor = layer + origin * (1.0 - layer.a);
+        }
+    }
+    ]]></program>
+</effectDefinition>

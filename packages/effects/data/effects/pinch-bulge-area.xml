@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.pinch-bulge-area" title="Pinch Bulge Area" summary="Inside a chosen radius, pixels draw toward the centre or swell away from it." family="warp" keywords="distort,fun">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="middlePoint" label="Middle Point" />
+        <numeric key="effectPower" value="-0.9" minimum="-1" maximum="1" label="Effect Power" increment="0.01" />
+        <numeric key="radialReach" value="0.3" minimum="0.0" maximum="2.5" label="Radial Reach" increment="0.005" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+        float radialStretch(float radius) {
+            float share = radius / radialReach;
+            float target = effectPower > 0.0
+                ? smoothstep(0.0, radialReach / radius, share)
+                : pow(share, 1.0 + effectPower * 0.75)
+                    * radialReach / radius;
+            float weight = effectPower > 0.0
+                ? effectPower * 0.75 : 1.0 - share;
+            return 1.0 + (target - 1.0) * weight;
+        }
+        void main() {
+            float aspect = screenSizePixels.x / screenSizePixels.y;
+            vec2 centre = layerCenterUv
+                + middlePoint * vec2(0.001, -0.001);
+            vec2 spoke = (screenUv - centre) * vec2(aspect, 1.0);
+            float radius = sqrt(dot(spoke, spoke));
+            if (radius > 0.0 && radius < radialReach) spoke *= radialStretch(radius);
+            vec2 at = centre + spoke / vec2(aspect, 1.0);
+            gl_FragColor = sampleTexture(sourceLayer.image, at);
+        }
+]]></program>
+</effectDefinition>

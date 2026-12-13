@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.backdrop-capture" title="Backdrop Capture" summary="Fills this layer with whatever sits behind it, clipped to the layer alpha, ready for later effects." keywords="compositing,utility" family="utility">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <numeric key="filledOutput" value="0.0" minimum="0.0" maximum="1.0" label="Filled Output" valueKind="percentage" increment="0.01" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Copy what is behind the layer into the layer, masked by its alpha.
+    void main() {
+        vec4 layer = sampleTexture(sourceLayer.image, screenUv);
+        vec4 behind = sampleTexture(compositionLayer.image, screenUv) * layer.a;
+        gl_FragColor = mix(behind, layer, filledOutput);
+    }
+    ]]></program>
+</effectDefinition>

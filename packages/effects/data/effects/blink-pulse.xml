@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.blink-pulse" title="Blink Pulse" summary="Drops the layer out of sight for part of each cycle at the set repetition rate." family="motion" keywords="opacity,visibility,auto">
+    <settings>
+        <numeric key="repetitionRate" value="2.0" minimum="0.1" maximum="16.0" label="Repetition Rate" valueKind="hertz" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+function evaluateFrame(frame, layer, settings) {
+    var phase = settings.repetitionRate;
+    phase = phase - Math.floor(phase);
+    if (phase > 0.5) layer.alpha = 0.0;
+    return layer;
+}
+]]></behavior>
+</effectDefinition>

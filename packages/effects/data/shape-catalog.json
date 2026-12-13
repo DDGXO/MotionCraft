@@ -1,0 +1,708 @@
+{
+ "motioncraft.shape.rectangle": {
+  "title": "Rectangle",
+  "file": "rectangle.xml",
+  "desc": "A plain rectangle sized by width and height.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     100.0,
+     100.0
+    ]
+   }
+  ]
+ },
+ "motioncraft.shape.rounded-rectangle": {
+  "title": "Rounded Rectangle",
+  "file": "rounded-rectangle.xml",
+  "desc": "A rectangle with rounded corners, corner radius settable.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 25,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.circle": {
+  "title": "Circle",
+  "file": "circle.xml",
+  "desc": "A circle or ellipse sized by its width and height radii.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     100.0,
+     100.0
+    ]
+   }
+  ]
+ },
+ "motioncraft.shape.triangle": {
+  "title": "Triangle",
+  "file": "triangle.xml",
+  "desc": "A triangle with every corner placed by hand.",
+  "settings": [
+   {
+    "key": "pointNumber1",
+    "kind": "vector2",
+    "label": "Point Number 1",
+    "value": [
+     -100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "pointNumber2",
+    "kind": "vector2",
+    "label": "Point Number 2",
+    "value": [
+     0.0,
+     -100.0
+    ]
+   },
+   {
+    "key": "pointNumber3",
+    "kind": "vector2",
+    "label": "Point Number 3",
+    "value": [
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "closeOutline",
+    "kind": "toggle",
+    "label": "Close Outline",
+    "value": true
+   }
+  ]
+ },
+ "motioncraft.shape.polygon": {
+  "title": "Polygon",
+  "file": "polygon.xml",
+  "desc": "An even-sided polygon, three to thirty-two sides, turned by its tilt.",
+  "settings": [
+   {
+    "key": "sideCount",
+    "kind": "range",
+    "label": "Side Count",
+    "value": 6,
+    "minimum": 3,
+    "maximum": 32,
+    "increment": 1
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "tiltAngle",
+    "kind": "numeric",
+    "label": "Tilt Angle",
+    "value": 0,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   }
+  ]
+ },
+ "motioncraft.shape.pentagon": {
+  "title": "Pentagon",
+  "file": "pentagon.xml",
+  "desc": "A five-corner shape with every corner placed by hand.",
+  "settings": [
+   {
+    "key": "pointNumber1",
+    "kind": "vector2",
+    "label": "Point Number 1",
+    "value": [
+     -100.0,
+     -100.0
+    ]
+   },
+   {
+    "key": "pointNumber2",
+    "kind": "vector2",
+    "label": "Point Number 2",
+    "value": [
+     0.0,
+     -100.0
+    ]
+   },
+   {
+    "key": "pointNumber3",
+    "kind": "vector2",
+    "label": "Point Number 3",
+    "value": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "key": "pointNumber4",
+    "kind": "vector2",
+    "label": "Point Number 4",
+    "value": [
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "pointNumber5",
+    "kind": "vector2",
+    "label": "Point Number 5",
+    "value": [
+     -100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "closeOutline",
+    "kind": "toggle",
+    "label": "Close Outline",
+    "value": true
+   }
+  ]
+ },
+ "motioncraft.shape.quadrilateral": {
+  "title": "Quadrilateral",
+  "file": "quadrilateral.xml",
+  "desc": "A four-corner shape with every corner placed by hand.",
+  "settings": [
+   {
+    "key": "pointNumber1",
+    "kind": "vector2",
+    "label": "Point Number 1",
+    "value": [
+     -100.0,
+     -100.0
+    ]
+   },
+   {
+    "key": "pointNumber2",
+    "kind": "vector2",
+    "label": "Point Number 2",
+    "value": [
+     50.0,
+     -100.0
+    ]
+   },
+   {
+    "key": "pointNumber3",
+    "kind": "vector2",
+    "label": "Point Number 3",
+    "value": [
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "pointNumber4",
+    "kind": "vector2",
+    "label": "Point Number 4",
+    "value": [
+     -100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "closeOutline",
+    "kind": "toggle",
+    "label": "Close Outline",
+    "value": true
+   }
+  ]
+ },
+ "motioncraft.shape.line": {
+  "title": "Line",
+  "file": "line.xml",
+  "desc": "A plain line between two points you place freely.",
+  "settings": [
+   {
+    "key": "pointNumber1",
+    "kind": "vector2",
+    "label": "Point Number 1",
+    "value": [
+     -100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "pointNumber2",
+    "kind": "vector2",
+    "label": "Point Number 2",
+    "value": [
+     100.0,
+     -100.0
+    ]
+   }
+  ]
+ },
+ "motioncraft.shape.thick-line": {
+  "title": "Thick Line",
+  "file": "thick-line.xml",
+  "desc": "A thick straight bar joining two points, thickness settable.",
+  "settings": [
+   {
+    "key": "startingPoint",
+    "kind": "vector2",
+    "label": "Starting Point",
+    "value": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "key": "endingPoint",
+    "kind": "vector2",
+    "label": "Ending Point",
+    "value": [
+     250.0,
+     -250.0
+    ]
+   },
+   {
+    "key": "horizontalSize",
+    "kind": "numeric",
+    "label": "Horizontal Size",
+    "value": 40,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.plus-sign": {
+  "title": "Plus Sign",
+  "file": "plus-sign.xml",
+  "desc": "A bold plus sign, arm thickness set apart from its overall size.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "key": "horizontalSize",
+    "kind": "numeric",
+    "label": "Horizontal Size",
+    "value": 50,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.arrow-shape": {
+  "title": "Arrow Shape",
+  "file": "arrow-shape.xml",
+  "desc": "A solid arrow you aim by its two endpoints, head size set separately.",
+  "settings": [
+   {
+    "key": "startingPoint",
+    "kind": "vector2",
+    "label": "Starting Point",
+    "value": [
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "key": "endingPoint",
+    "kind": "vector2",
+    "label": "Ending Point",
+    "value": [
+     250.0,
+     -250.0
+    ]
+   },
+   {
+    "key": "tailThickness",
+    "kind": "numeric",
+    "label": "Tail Thickness",
+    "value": 40,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "arrowheadWidth",
+    "kind": "numeric",
+    "label": "Arrowhead Width",
+    "value": 120,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "arrowheadLength",
+    "kind": "numeric",
+    "label": "Arrowhead Length",
+    "value": 130,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.arc-segment": {
+  "title": "Arc Segment",
+  "file": "arc-segment.xml",
+  "desc": "A curved arc segment with settable start angle, end angle, and radius.",
+  "settings": [
+   {
+    "key": "startingPoint",
+    "kind": "numeric",
+    "label": "Starting Point",
+    "value": 0,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   },
+   {
+    "key": "endingPoint",
+    "kind": "numeric",
+    "label": "Ending Point",
+    "value": 90,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "closeOutline",
+    "kind": "toggle",
+    "label": "Close Outline",
+    "value": false
+   }
+  ]
+ },
+ "motioncraft.shape.pie-slice": {
+  "title": "Pie Slice",
+  "file": "pie-slice.xml",
+  "desc": "A pie slice with settable start angle, end angle, and radius.",
+  "settings": [
+   {
+    "key": "startingPoint",
+    "kind": "numeric",
+    "label": "Starting Point",
+    "value": 45,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   },
+   {
+    "key": "endingPoint",
+    "kind": "numeric",
+    "label": "Ending Point",
+    "value": 90,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.crescent-moon": {
+  "title": "Crescent Moon",
+  "file": "crescent-moon.xml",
+  "desc": "A moon crescent, its inner curve adjustable from thin sliver to half moon.",
+  "settings": [
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "shiftAmount",
+    "kind": "numeric",
+    "label": "Shift Amount",
+    "value": 250,
+    "minimum": 0,
+    "maximum": 1000,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.teardrop": {
+  "title": "Teardrop",
+  "file": "teardrop.xml",
+  "desc": "A droplet shape with settable body radius and tail length.",
+  "settings": [
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "tailLength",
+    "kind": "numeric",
+    "label": "Tail Length",
+    "value": 200,
+    "minimum": 0,
+    "maximum": 5000,
+    "increment": 1
+   },
+   {
+    "key": "squeezeAmount",
+    "kind": "numeric",
+    "label": "Squeeze Amount",
+    "value": 2.5,
+    "minimum": 1,
+    "maximum": 10,
+    "increment": 0.01
+   },
+   {
+    "key": "horizontalSize",
+    "kind": "numeric",
+    "label": "Horizontal Size",
+    "value": 0,
+    "minimum": 0,
+    "maximum": 100,
+    "increment": 0.1
+   }
+  ]
+ },
+ "motioncraft.shape.star": {
+  "title": "Star",
+  "file": "star.xml",
+  "desc": "A classic star, points and inner depth adjustable, three to thirty-two points.",
+  "settings": [
+   {
+    "key": "pointCount",
+    "kind": "range",
+    "label": "Point Count",
+    "value": 5,
+    "minimum": 3,
+    "maximum": 32,
+    "increment": 1
+   },
+   {
+    "key": "outerRadialReach",
+    "kind": "numeric",
+    "label": "Outer Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "innerRadialReach",
+    "kind": "numeric",
+    "label": "Inner Radial Reach",
+    "value": 50,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "tiltAngle",
+    "kind": "numeric",
+    "label": "Tilt Angle",
+    "value": 0,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   }
+  ]
+ },
+ "motioncraft.shape.multi-petal": {
+  "title": "Multi Petal",
+  "file": "multi-petal.xml",
+  "desc": "A flower of overlapping petals, from three to thirty-two around the middle.",
+  "settings": [
+   {
+    "key": "pointCount",
+    "kind": "range",
+    "label": "Point Count",
+    "value": 5,
+    "minimum": 3,
+    "maximum": 32,
+    "increment": 1
+   },
+   {
+    "key": "outerRadialReach",
+    "kind": "numeric",
+    "label": "Outer Radial Reach",
+    "value": 100,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "innerRadialReach",
+    "kind": "numeric",
+    "label": "Inner Radial Reach",
+    "value": 50,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "tiltAngle",
+    "kind": "numeric",
+    "label": "Tilt Angle",
+    "value": 0,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "degrees": true,
+    "unit": "\u00b0"
+   }
+  ]
+ },
+ "motioncraft.shape.stamp-edge": {
+  "title": "Stamp Edge",
+  "file": "stamp-edge.xml",
+  "desc": "A postage-stamp outline with perforated edges all around.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     150.0,
+     150.0
+    ]
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 5,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "perforationDimensions",
+    "kind": "numeric",
+    "label": "Perforation Dimensions",
+    "value": 40,
+    "minimum": 0,
+    "maximum": 500,
+    "increment": 1
+   },
+   {
+    "key": "gapSize",
+    "kind": "numeric",
+    "label": "Gap Size",
+    "value": 20,
+    "minimum": 0,
+    "maximum": 500,
+    "increment": 1
+   }
+  ]
+ },
+ "motioncraft.shape.speech-callout": {
+  "title": "Speech Callout",
+  "file": "speech-callout.xml",
+  "desc": "A speech bubble with a movable tail pointing at the speaker.",
+  "settings": [
+   {
+    "key": "dimensions",
+    "kind": "vector2",
+    "label": "Dimensions",
+    "value": [
+     100.0,
+     100.0
+    ],
+    "minimum": [
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "key": "tailLength",
+    "kind": "vector2",
+    "label": "Tail Length",
+    "value": [
+     -50.0,
+     150.0
+    ]
+   },
+   {
+    "key": "radialReach",
+    "kind": "numeric",
+    "label": "Radial Reach",
+    "value": 25,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   },
+   {
+    "key": "tailThickness",
+    "kind": "numeric",
+    "label": "Tail Thickness",
+    "value": 40,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1
+   }
+  ]
+ }
+}

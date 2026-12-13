@@ -1,0 +1,58 @@
+[
+ {
+  "id": "all",
+  "label": "Everything"
+ },
+ {
+  "id": "tone",
+  "label": "Tone and Exposure"
+ },
+ {
+  "id": "colour-lab",
+  "label": "Colour Lab"
+ },
+ {
+  "id": "cutout",
+  "label": "Cutout, Keying and Fades"
+ },
+ {
+  "id": "soft-focus",
+  "label": "Soft Focus and Blur"
+ },
+ {
+  "id": "glow-shadow",
+  "label": "Glow, Shadow and Light"
+ },
+ {
+  "id": "outlines",
+  "label": "Outlines and Print"
+ },
+ {
+  "id": "warp",
+  "label": "Warp and Bend"
+ },
+ {
+  "id": "motion",
+  "label": "Motion and Shake"
+ },
+ {
+  "id": "copies",
+  "label": "Copies and Repeats"
+ },
+ {
+  "id": "patterns",
+  "label": "Generated Patterns"
+ },
+ {
+  "id": "depth",
+  "label": "Depth and Volume"
+ },
+ {
+  "id": "words",
+  "label": "Words and Numbers"
+ },
+ {
+  "id": "utility",
+  "label": "Backdrop and Utility"
+ }
+]

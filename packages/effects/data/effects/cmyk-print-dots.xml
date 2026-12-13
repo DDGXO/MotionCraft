@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.cmyk-print-dots" title="CMYK Print Dots" summary="Screens the picture into cyan, magenta, yellow, and black dot grids at a chosen angle." family="outlines" keywords="drawing,colour,pop">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="level" value="100" minimum="0" maximum="500" label="Level" increment="0.1" />
+        <numeric key="effectPower" value="0.5" minimum="0" maximum="1" label="Effect Power" increment="0.001" />
+        <numeric key="blackPoint" value="0.0" minimum="0" maximum="1" label="Black Point" increment="0.001" valueKind="percentage" />
+        <numeric key="tiltAngle" value="45.0" minimum="0.0" maximum="3600.0" label="Tilt Angle" valueKind="degrees" increment="0.5" />
+        <numeric key="cycleOffset" value="0.5" minimum="-1000" maximum="1000.0" label="Cycle Offset" increment="0.01" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec2 spinPoint(vec2 point, float radians) {
+    float c = cos(radians);
+    float s = sin(radians);
+    return vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+}
+// Grid space for a screen angle: aspect corrected, rotated, centred on layer.
+vec2 gridSpace(float angleDeg) {
+    float aspect = screenSizePixels.y / screenSizePixels.x;
+    vec2 centred = (screenUv - layerCenterUv) * vec2(1.0, aspect);
+    return spinPoint(centred, -angleDeg * 0.0174533);
+}
+vec2 gridToScreen(vec2 grid, float angleDeg) {
+    float aspect = screenSizePixels.y / screenSizePixels.x;
+    return spinPoint(grid, angleDeg * 0.0174533) / vec2(1.0, aspect)
+        + layerCenterUv;
+}
+// Nearest cell centre in measured units, plus offset from it.
+vec2 cellCentre(vec2 measured, out vec2 offset) {
+    vec2 centre = floor(measured + 0.5);
+    offset = measured - centre;
+    return centre;
+}
+
+float inkChannel(float angleDeg, vec4 pick) {
+    vec2 grid = gridSpace(angleDeg);
+    vec2 measured = grid * level;
+    float rowStagger = step(1.0, mod(measured.y + 0.5, 2.0)) * cycleOffset;
+    vec2 offset;
+    vec2 centre = cellCentre(measured + vec2(rowStagger, 0.0), offset);
+    centre.x -= rowStagger;
+    vec4 sampled = sampleTexture(sourceLayer.image,
+        gridToScreen(centre / level, angleDeg));
+    float black = min(1.0 - sampled.r,
+                      min(1.0 - sampled.g, 1.0 - sampled.b)) * blackPoint;
+    vec3 cmy = black >= 1.0 ? vec3(0.0)
+        : ((vec3(1.0) - sampled.rgb) - black) / (1.0 - black);
+    float amount = dot(vec4(cmy, black), pick);
+    float reach = max(0.0, effectPower * 2.0 - length(offset));
+    return smoothstep(0.4, 0.6, reach * amount) * sampled.a;
+}
+void main() {
+    float cyan = inkChannel(tiltAngle + 15.0, vec4(1.0, 0.0, 0.0, 0.0));
+    float magenta = inkChannel(tiltAngle + 75.0, vec4(0.0, 1.0, 0.0, 0.0));
+    float yellow = inkChannel(tiltAngle, vec4(0.0, 0.0, 1.0, 0.0));
+    float black = inkChannel(tiltAngle + 45.0, vec4(0.0, 0.0, 0.0, 1.0));
+    float alpha = sampleTexture(sourceLayer.image, screenUv).a;
+    gl_FragColor = vec4(1.0 - cyan - black, 1.0 - magenta - black,
+                        1.0 - yellow - black, 1.0) * alpha;
+}
+]]></program>
+</effectDefinition>

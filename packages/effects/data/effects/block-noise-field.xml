@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.block-noise-field" title="Block Noise Field" summary="Divides the layer into coarse cells and gives each a flickering random gain per colour channel." family="patterns" keywords="random,noise,procedural,auto,glitch,geometric">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="dimensions" value="20" minimum="1.0" maximum="999.0" increment="0.1" label="Dimensions" />
+        <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+        <numeric key="effectPower" value="0.25" minimum="0.0" maximum="1.0" increment="0.005" label="Effect Power" />
+        <toggle key="singleColour" value="false" label="Single Colour" />
+        <toggle key="freezeMotion" value="false" label="Freeze Motion" />
+        <toggle key="extremeValues" value="false" label="Extreme Values" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <range key="overshootAmount" value="2.0" minimum="0.5" maximum="2.0" label="Overshoot Amount" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Coarse flickering blocks: quantise the layer plane into cells, then
+    // give every cell a pseudo-random gain per colour channel.
+    float cellValue(vec2 cell) {
+        vec2 scrambled = fract(cell * vec2(0.1031, 0.1137));
+        scrambled += dot(scrambled, scrambled.yx + 31.71);
+        return fract((scrambled.x + scrambled.y) * scrambled.x);
+    }
+
+    float channelGain(vec2 cell, float clock, float period, float phase) {
+        float rolled = cellValue(cell * (mod(clock, period) + phase));
+        float shaped = extremeValues ? step(0.5, rolled) : rolled;
+        return (1.0 - effectPower) + shaped * effectPower * overshootAmount;
+    }
+
+    void main() {
+        vec4 layer = sampleTexture(sourceLayer.image, screenUv);
+        vec2 pixelPoint = vec2(screenUv.x, 1.0 - screenUv.y) * screenSizePixels;
+        vec2 relative = (floor(pixelPoint) - layerCenterPixels - shiftAmount
+                         + vec2(1234.23, 5678.56)) / layerSizePixels;
+        vec2 density = 150.0 / (dimensions * elongation);
+        vec2 cell = floor(relative * density) / density;
+        float clock = (freezeMotion ? 1.0 : timeSeconds) + randomSeed * 3197.3791;
+        vec3 gain = singleColour
+            ? vec3(channelGain(cell, clock, 2.8, 2.7))
+            : vec3(channelGain(cell, clock, 4.7, 2.87),
+                   channelGain(cell, clock, 2.8, 1.55),
+                   channelGain(cell, clock, 3.25, 6.271));
+        gl_FragColor = layer * vec4(gain, 1.0);
+    }
+    ]]></program>
+</effectDefinition>

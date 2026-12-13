@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.rectangle" title="Rectangle" summary="Box from half-width and half-height, corners at the four sign combinations.">
+  <settings>
+    <vector2 key="dimensions" label="Dimensions" value="100,100" valueKind="dimensions" />
+  </settings>
+  <anchor key="e" setting="dimensions" anchorKind="horizontal" />
+  <anchor key="w" setting="dimensions" anchorKind="horizontal" inverted="x" />
+  <anchor key="n" setting="dimensions" anchorKind="vertical" inverted="y" />
+  <anchor key="s" setting="dimensions" anchorKind="vertical" />
+  <anchor key="se" setting="dimensions" anchorKind="plane" keepRatio="true" />
+  <anchor key="ne" setting="dimensions" anchorKind="plane" inverted="y" keepRatio="true" />
+  <anchor key="sw" setting="dimensions" anchorKind="plane" inverted="x" keepRatio="true" />
+  <anchor key="nw" setting="dimensions" anchorKind="plane" inverted="xy" keepRatio="true" />
+  <behavior language="javascript"><![CDATA[
+    // Corners are the four sign combinations of the half extents,
+    // listed clockwise from the top-left.
+    function buildAnchors(settings) {
+      const { x: w, y: h } = settings.dimensions;
+      return {
+        n: [0, -h], s: [0, h], e: [w, 0], w: [-w, 0],
+        ne: [w, -h], se: [w, h], nw: [-w, -h], sw: [-w, h]
+      };
+    }
+    function buildOutline(settings) {
+      const { x: w, y: h } = settings.dimensions;
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+        .map(([sx, sy]) => [sx * w, sy * h]);
+      return [...corners, { closed: true }];
+    }
+  ]]></behavior>
+</shapeDefinition>

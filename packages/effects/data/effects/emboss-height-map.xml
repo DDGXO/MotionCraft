@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.emboss-height-map" title="Emboss Height Map" summary="Lights a fill using height taken from a layer, the background, or a built-in pattern." family="outlines" keywords="lighting,texture" allowsOverdraw="true" maximumOverdraw="0.1">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <choice key="bumpImage" value="2" label="Bump Image">
+            <option label="Layer Brightness" value="0" />
+            <option label="Background Brightness" value="1" />
+            <option label="Pattern: Canvas" value="2" />
+            <option label="Pattern: Leather" value="3" />
+            <option label="Pattern: Mud" value="4" />
+            <option label="Pattern: Parchment" value="5" />
+            <option label="Pattern: Wood" value="6" />
+            <option label="Pattern: Weave" value="7" />
+        </choice>
+        <choice key="filledOutput" value="1" label="Filled Output">
+            <option label="Current Layer" value="1" />
+            <option label="Background Layer" value="0" />
+            <option label="Chosen Colour" value="2" />
+        </choice>
+        <color key="fillColour" value="#88CCEE" label="Fill Colour" />
+        <toggle key="reflection" value="false" label="Reflection" />
+        <numeric key="sizeFactor" value="1" minimum="0.001" maximum="10.0" increment="0.01" label="Size Factor" />
+        <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1,1" increment="0.01" label="Elongation" />
+        <numeric key="tiltAngle" value="0.0" minimum="-3600" maximum="3600" label="Tilt Angle" increment="0.1" valueKind="degrees" />
+        <numeric key="trimAmount" value="1" minimum="0.01" maximum="2.0" label="Trim Amount" increment="0.001" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <choice key="surfaceShading" value="1" label="Surface Shading">
+            <option label="Point Lighting" value="1" />
+            <option label="Directional Lighting" value="2" />
+        </choice>
+        <numeric key="forceLevel" value="1.0" minimum="0" maximum="2" increment="0.001" label="Force Level" valueKind="percentage" />
+        <numeric key="glossLevel" value="0.8" minimum="0.0" maximum="1.0" label="Gloss Level" increment="0.01" />
+        <numeric key="highlightStrength" value="30.0" minimum="1.0" maximum="150.0" label="Highlight Strength" increment="0.5" />
+        <numeric key="ambientLight" value="0.6" minimum="0.0" maximum="1.0" label="Ambient Light" increment="0.01" />
+        <color key="chosenColour" value="#FFFFFF" label="Chosen Colour" />
+        <color key="glossColour" value="#FFFFFF" label="Gloss Colour" />
+        <vector2 key="heading" value="75,-75" label="Heading" />
+        <numeric key="heightAngle" value="600" minimum="0" maximum="1000" label="Height Angle" increment="0.5" />
+        <numeric key="verticalSize" value="0.1" minimum="-1." maximum="1." increment="0.01" label="Vertical Size" valueKind="percentage" />
+        <numeric key="softening" value="1." minimum="1." maximum="10." increment="0.01" label="Softening" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+vec2 wrapSheet(vec2 p) {
+    return reflection ? abs(mod(p, 2.0) - 1.0) : mod(p, 1.0);
+}
+float sheetHash(vec2 cell) {
+    return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+float sheetNoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 frac = fract(p);
+    vec2 blend = frac * frac * (3.0 - 2.0 * frac);
+    return mix(mix(sheetHash(cell), sheetHash(cell + vec2(1.0, 0.0)), blend.x),
+               mix(sheetHash(cell + vec2(0.0, 1.0)), sheetHash(cell + vec2(1.0, 1.0)), blend.x),
+               blend.y);
+}
+float sheetFbm(vec2 p) {
+    float value = 0.0;
+    float weight = 0.5;
+    for (int octave = 0; octave < 4; octave++) {
+        value += weight * sheetNoise(p);
+        p *= 2.03;
+        weight *= 0.5;
+    }
+    return value;
+}
+// Built-in height patterns, generated in the shader so no texture
+// asset is needed: canvas, leather, mud, parchment, wood, weave.
+float sheetChannel(vec2 p) {
+    vec2 q = p * 512.0;
+    if (bumpImage == 2) {
+        float thread = sin(q.x * 1.5708) * sin(q.y * 1.5708);
+        return clamp(0.55 + 0.25 * thread + 0.35 * (sheetNoise(q * 0.35) - 0.5), 0.0, 1.0);
+    }
+    if (bumpImage == 3) {
+        return clamp(sheetFbm(q * 0.045) * 0.85 + sheetNoise(q * 0.6) * 0.3, 0.0, 1.0);
+    }
+    if (bumpImage == 4) {
+        float blobs = sheetFbm(q * 0.02);
+        return clamp(smoothstep(0.25, 0.75, blobs) * 0.8 + sheetNoise(q * 0.25) * 0.25, 0.0, 1.0);
+    }
+    if (bumpImage == 5) {
+        return clamp(sheetFbm(q * 0.06) * 0.8 + sheetNoise(q * 0.9) * 0.3, 0.0, 1.0);
+    }
+    if (bumpImage == 6) {
+        float rings = sin(q.x * 0.35 + sheetFbm(q * 0.015) * 14.0);
+        return clamp(0.55 + 0.35 * rings + 0.2 * (sheetNoise(q * vec2(0.05, 0.8)) - 0.5), 0.0, 1.0);
+    }
+    float warp = sin(q.x * 1.5708);
+    float weft = sin(q.y * 1.5708);
+    float thread = warp * weft > 0.0 ? warp : weft;
+    return clamp(0.45 + 0.3 * thread + 0.2 * (sheetNoise(q * 0.5) - 0.5), 0.0, 1.0);
+}
+float heightAt(vec2 p) {
+    if (bumpImage == 0 || bumpImage == 1) {
+        vec3 weighted = (bumpImage == 0
+            ? sampleTexture(sourceLayer.image, p)
+            : sampleTexture(compositionLayer.image, p)).rgb
+            * vec3(0.2126, 0.7152, 0.0722);
+        return sqrt(dot(weighted, weighted));
+    }
+    return sheetChannel(p);
+}
+vec3 surfaceNormal(vec2 p, vec2 stepUv, float relief) {
+    float west = heightAt(p - vec2(stepUv.x, 0.0));
+    float east = heightAt(p + vec2(stepUv.x, 0.0));
+    float south = heightAt(p - vec2(0.0, stepUv.y));
+    float north = heightAt(p + vec2(0.0, stepUv.y));
+    vec3 tangentX = normalize(vec3(stepUv.x * 2.0, 0.0, (east - west) * relief));
+    vec3 tangentY = normalize(vec3(0.0, stepUv.y * 2.0, (north - south) * relief));
+    return normalize(cross(tangentX, tangentY));
+}
+vec4 shadeSurface(vec4 fill, vec3 surfacePoint, vec3 normal, vec4 lightColour, vec4 glossColourValue) {
+    float steepFade = 1.0 - clamp((normal.z - 0.2) / 0.1, 0.0, 1.0);
+    steepFade = steepFade * steepFade * (3.0 - 2.0 * steepFade);
+    if (surfaceShading == 0) return fill * steepFade;
+    if (surfaceShading >= 3 && surfaceShading <= 5) {
+        return vec4(normal * 0.5 + 0.5, 1.0) * steepFade;
+    }
+    if (surfaceShading != 1 && surfaceShading != 2) return vec4(0.0);
+    vec3 lamp = vec3(heading.x * 0.5, -heading.y * 0.5, heightAngle * 2.0) / 1000.0;
+    vec3 towardLamp = surfaceShading == 1 ? normalize(lamp - surfacePoint) : normalize(lamp);
+    float facing = dot(normal, towardLamp);
+    vec3 diffuse = fill.rgb * (ambientLight + lightColour.rgb * facing * (1.0 - ambientLight));
+    vec3 lit = diffuse * forceLevel;
+    float glint = abs(pow(facing, highlightStrength));
+    vec3 finished = mix(lit * (1.0 - glossLevel * 0.1), glossColourValue.rgb, glossLevel * glint);
+    return vec4(finished, fill.a);
+}
+vec4 lampMarker(vec4 result, float aspect) {
+    vec2 offset = screenUv - (layerCenterUv + vec2(heading.x, -heading.y) / 2000.0);
+    offset.x *= aspect;
+    float dist = length(offset);
+    float haloT = clamp(max(0.0, 0.02 - dist) / 0.001, 0.0, 1.0);
+    float coreT = clamp(max(0.0, 0.01 - dist) / 0.0005, 0.0, 1.0);
+    float halo = 0.5 * haloT * haloT * (3.0 - 2.0 * haloT);
+    float core = coreT * coreT * (3.0 - 2.0 * coreT);
+    return mix(mix(result, vec4(0.0, 0.0, 0.0, 1.0), halo), vec4(1.0), core);
+}
+
+vec2 placePattern(vec2 coord, float aspect) {
+    float angle = tiltAngle * 0.0174533;
+    mat2 turn = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+    vec2 centred = coord - shiftAmount * vec2(1.0, -1.0) / 1000.0 - 0.5;
+    centred.x *= aspect;
+    vec2 turned = turn * centred;
+    vec2 scaled = vec2(turned.x / aspect, turned.y) / (vec2(sizeFactor) * elongation);
+    return scaled * (1.0 - 5.0 / screenSizePixels) + 0.5;
+}
+void main() {
+    float aspect = screenSizePixels.x / screenSizePixels.y;
+    vec2 patternUv;
+    vec2 stepUv;
+    if (bumpImage == 0 || bumpImage == 1) {
+        vec2 layerPoint = (vec4(screenUv, 0.0, 1.0) * screenToLayerMatrix).xy;
+        patternUv = mod(wrapSheet(placePattern(layerPoint, aspect)), 1.0);
+        patternUv = (vec4(patternUv, 0.0, 1.0) * layerToScreenMatrix).xy;
+        patternUv = layerCenterUv + (patternUv - layerCenterUv) * trimAmount;
+        stepUv = vec2(softening) / (bumpImage == 0
+            ? textureSizeOf(sourceLayer.dimensions) : compositionLayer.dimensions);
+    } else {
+        vec2 sheetSize = vec2(512.0);
+        vec2 layerPoint = (vec4(screenUv, 0.0, 1.0) * screenToLayerMatrix).xy;
+        patternUv = wrapSheet(placePattern(layerPoint * layerSizePixels / sheetSize, 1.0));
+        stepUv = vec2(softening) / sheetSize;
+    }
+    float relief = verticalSize / 10.0;
+    vec3 normal = surfaceNormal(patternUv, stepUv, relief);
+    vec4 fill = filledOutput == 0 ? sampleTexture(compositionLayer.image, screenUv)
+              : filledOutput == 1 ? sampleTexture(sourceLayer.image, screenUv)
+              : fillColour;
+    vec3 surfacePoint = vec3(screenUv - 0.5, heightAt(patternUv) * relief);
+    vec4 result = shadeSurface(fill, surfacePoint, normal, chosenColour, glossColour)
+                * sampleTexture(sourceLayer.image, screenUv).a;
+    if (guidesVisible) result = lampMarker(result, aspect);
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

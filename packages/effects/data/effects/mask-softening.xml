@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.mask-softening" title="Mask Softening" summary="Blurs the composition by an amount read from a chosen layer channel, across then down." family="cutout" keywords="blur" allowsOverdraw="false" maximumOverdraw="0.001">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <media key="horizontalBlurBuffer" sourceKind="passBuffer" />
+        <numeric key="effectPower" value="0.35" minimum="0.0" maximum="1.0" label="Effect Power" increment="0.005" />
+        <choice key="colourChannel" value="0" label="Colour Channel">
+            <option label="Brightness" value="0" />
+            <option label="Red Channel" value="1" />
+            <option label="Green Channel" value="2" />
+            <option label="Channel B" value="3" />
+            <option label="Channel A" value="4" />
+        </choice>
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="horizontalBlurBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+vec4 integrateSegment(sampler2D tex, vec2 centreUv, vec2 halfSpan, int taps, bool clipToCanvas) {
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < taps; i++) {
+    float u = (float(i) + 0.5) / float(taps) * 2.0 - 1.0;
+    vec2 at = centreUv + halfSpan * u;
+    float inside = clipToCanvas
+      ? step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0) : 1.0;
+    acc += sampleTexture(tex, at) * inside;
+  }
+  return acc / float(taps);
+}
+int tapsForSpan(vec2 spanUv, vec2 texelUv) {
+  return int(clamp(length(spanUv / texelUv), 1.01, 100.01));
+}
+vec2 layerPointToScreen(vec2 layerPoint) {
+  return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+}
+
+float channelValue(vec4 px) {
+  if (colourChannel == 1) return px.r;
+  if (colourChannel == 2) return px.g;
+  if (colourChannel == 3) return px.b;
+  if (colourChannel == 4) return px.a;
+  return dot(px.rgb, vec3(0.2126, 0.7152, 0.0722));
+}
+void main() {
+  vec4 layer = sampleTexture(sourceLayer.image, screenUv);
+  float span = effectPower * 0.25 * channelValue(layer);
+  vec2 direction = passNumber == 0 ? vec2(1.0, 0.0) : vec2(0.0, -1.0);
+  vec2 halfSpan = direction * span * 0.5;
+  float spanPixels = length(direction * span * vec2(compositionLayer.dimensions));
+  int taps = int(clamp(spanPixels, 1.01, 100.01));
+  vec4 swept = passNumber == 0
+    ? integrateSegment(compositionLayer.image, screenUv, halfSpan, taps, false)
+    : integrateSegment(horizontalBlurBuffer.image, screenUv, halfSpan, taps, false);
+  gl_FragColor = passNumber == 0 ? swept : swept * layer.a;
+}
+]]></program>
+</effectDefinition>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shapeDefinition identifier="motioncraft.shape.arc-segment" title="Arc Segment" summary="Open arc between two angles at a set radius, optionally closed back through the centre line.">
+  <settings>
+    <numeric key="startingPoint" minimum="-3600" maximum="3600" value="0" increment="1" label="Starting Point" marks="0,45,90,135,180,225,270,315,360" valueKind="degrees" />
+    <numeric key="endingPoint" minimum="-3600" maximum="3600" value="90" increment="1" label="Ending Point" marks="0,45,90,135,180,225,270,315,360" valueKind="degrees" />
+    <numeric key="radialReach" minimum="0" maximum="2000" value="100" increment="1" label="Radial Reach" />
+    <toggle key="closeOutline" value="false" label="Close Outline" />
+  </settings>
+  <anchor key="r" setting="radialReach" anchorKind="radial" marker="gripMarker" />
+  <anchor key="s" setting="startingPoint" anchorKind="angular" presentation="squareMarker" marker="gripMarker" />
+  <anchor key="e" setting="endingPoint" anchorKind="angular" presentation="squareMarker" marker="gripMarker" />
+  <behavior language="javascript"><![CDATA[
+    // Parametric circle: a node is the radius times the unit vector
+    // at its angle, and handles come from differentiating that same
+    // expression, scaled by the cubic arc factor. Angles carry a
+    // thousand-turn offset so wrap arithmetic lands identically.
+    const TURN = Math.PI * 2;
+    const DEG = Math.PI / 180;
+    const shifted = (point, offset) => [point[0] + offset[0], point[1] + offset[1]];
+    function sweepWindow(settings) {
+      const mirrored = [-settings.startingPoint, -settings.endingPoint]
+        .map((degrees) => degrees * DEG + 1000 * TURN);
+      const lo = Math.min(...mirrored), hi = Math.max(...mirrored);
+      const longWay = Math.floor((hi - lo) / TURN) % 2 === 1;
+      const wrapped = (angle) => angle - TURN * Math.trunc(angle / TURN);
+      return {
+        from: wrapped(lo) + (longWay ? 0 : TURN),
+        to: wrapped(hi) + (longWay ? TURN : 0)
+      };
+    }
+    function buildAnchors(settings) {
+      const onRim = (degrees) => [
+        settings.radialReach * Math.cos(degrees * DEG),
+        -settings.radialReach * Math.sin(degrees * DEG)
+      ];
+      return {
+        r: onRim((settings.startingPoint + settings.endingPoint) / 2 + 180),
+        s: onRim(settings.startingPoint),
+        e: onRim(settings.endingPoint)
+      };
+    }
+    function buildOutline(settings) {
+      const { from, to } = sweepWindow(settings);
+      const rawSpan = (to - from) % TURN;
+      const span = Math.min(TURN, Math.abs(rawSpan)) * Math.sign(rawSpan || 1);
+      const pieces = Math.max(1, Math.ceil(Math.abs(span) / (Math.PI / 2)));
+      const step = span / pieces;
+      const arcFactor = 4 / 3 * Math.tan(step / 4);
+      const nodes = Array.from({ length: pieces + 1 }, (_, index) => {
+        const angle = from + step * index;
+        const point = [settings.radialReach * Math.cos(angle),
+                       settings.radialReach * Math.sin(angle)];
+        const handle = [-point[1] * arcFactor, point[0] * arcFactor];
+        const node = { p: point };
+        if (index > 0) node.in = shifted(point, [-handle[0], -handle[1]]);
+        if (index < pieces) node.out = shifted(point, handle);
+        return node;
+      });
+      return [...nodes, { closed: settings.closeOutline }];
+    }
+  ]]></behavior>
+</shapeDefinition>

@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.backdrop-magnifier" title="Backdrop Magnifier" summary="Zooms into the backdrop about the layer centre, optionally magnifying the layer mask together with it." family="utility" keywords="compositing,utility">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="compositionLayer" sourceKind="composition" />
+        <numeric key="sizeFactor" value="1" minimum="0.01" maximum="50.0" increment="0.01" label="Size Factor" />
+        <toggle key="magnifyTheLayer" label="Magnify the Layer" value="false" />
+        <choice key="samplingMethod" value="1" label="Sampling Method">
+            <option label="Nearest Sample" value="0" />
+            <option label="Straight Line" value="1" />
+        </choice>
+    </settings>
+    <program programKind="fragment"><![CDATA[
+
+    // Sample the backdrop through a zoom about the layer centre.
+    vec2 layerToScreen(vec2 layerPoint) {
+        return (vec4(layerPoint, 0.0, 1.0) * layerToScreenMatrix).xy;
+    }
+
+    void main() {
+        float aspect = layerSizePixels.x / layerSizePixels.y;
+        vec2 centred = (layerUv - 0.5) * vec2(aspect, 1.0);
+        vec2 samplePoint = layerToScreen(centred / sizeFactor / vec2(aspect, 1.0) + 0.5);
+        if (samplingMethod == 0) {
+            samplePoint = (floor(samplePoint * screenSizePixels) + 0.5)
+                        / screenSizePixels;
+        }
+        vec4 behind = sampleTexture(compositionLayer.image, samplePoint);
+        vec4 cover = sampleTexture(sourceLayer.image,
+                                   magnifyTheLayer ? samplePoint : screenUv);
+        gl_FragColor = behind * cover.a;
+    }
+    ]]></program>
+</effectDefinition>

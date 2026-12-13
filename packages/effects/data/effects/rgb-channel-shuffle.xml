@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effectDefinition identifier="motioncraft.effect.rgb-channel-shuffle" title="RGB Channel Shuffle" summary="Each output channel sourced from any input channel, luminance, black, or white." keywords="colour,channel,utility,brightnessMap" family="colour-lab">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <choice key="redChannel" value="0" label="Red Channel">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="Luminance" value="4" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="greenChannel" value="1" label="Green Channel">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="Luminance" value="4" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="channelB" value="2" label="Channel B">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="Luminance" value="4" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+        <choice key="channelA" value="3" label="Channel A">
+            <option label="Red Channel" value="0" />
+            <option label="Green Channel" value="1" />
+            <option label="Channel B" value="2" />
+            <option label="Channel A" value="3" />
+            <option label="Luminance" value="4" />
+            <option label="0" value="5" />
+            <option label="1" value="6" />
+        </choice>
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    float pickChannel(int choice, vec4 source, float luminance) {
+        vec4 options = source;
+        float picked = choice == 0 ? options.r
+                     : choice == 1 ? options.g
+                     : choice == 2 ? options.b
+                     : choice == 3 ? options.a
+                     : choice == 4 ? luminance
+                     : choice == 5 ? 0.0 : 1.0;
+        return picked;
+    }
+
+    float layerMaskValue() {
+        vec2 inside = step(vec2(0.0), layerUv) - step(vec2(1.0), layerUv);
+        return inside.x * inside.y;
+    }
+
+    void main() {
+        vec4 pixel = sampleTexture(sourceLayer.image, screenUv);
+        float luminance = dot(pixel.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 plain = pixel.a > 0.0 ? pixel.rgb / pixel.a : pixel.rgb;
+        vec4 source = vec4(plain, pixel.a);
+        vec4 remapped = vec4(
+            pickChannel(redChannel, source, luminance),
+            pickChannel(greenChannel, source, luminance),
+            pickChannel(channelB, source, luminance),
+            pickChannel(channelA, source, luminance));
+        remapped.rgb *= remapped.a;
+        gl_FragColor = remapped * layerMaskValue();
+    }
+    ]]></program>
+</effectDefinition>

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.stroke-tapering" title="Stroke Tapering" summary="Freehand stroke pinched thinner toward its tail, strength settable." family="outlines" keywords="drawing,stroke,vector">
+  <settings>
+    <numeric key="startingPoint" value="0.0" minimum="0.0" maximum="1.0" increment="0.001" valueKind="percentage" label="Starting Point" />
+    <numeric key="endingPoint" value="1.0" minimum="0.0" maximum="1.0" increment="0.001" valueKind="percentage" label="Ending Point" />
+    <numeric key="squeezeAmount" value="0.0" minimum="0.0" maximum="100.0" increment="0.1" label="Squeeze Amount" />
+  </settings>
+</effectDefinition>

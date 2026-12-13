@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.cloud-drift" title="Cloud Drift" summary="Fractal value noise clouds stretched independently on each axis, layered by detail octaves." keywords="random,fractal,procedural" family="patterns">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <vector2 key="depthShift" label="Depth Shift" />
+        <vector2 key="shiftAmount" label="Shift Amount" />
+        <numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+        <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+        <numeric key="forceLevel" value="0.5" minimum="0.25" maximum="0.75" label="Force Level" increment="0.01" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+        <color key="colourSlot1" value="#000000" label="Colour Slot 1" />
+        <color key="colourSlot2" value="#FFFFFF" label="Colour Slot 2" />
+        <range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+
+    // Fractal value noise with independent axis stretch through elongation.
+    float latticeValue(vec2 corner) {
+        vec2 scrambled = fract(corner * vec2(0.1137, 0.1031));
+        scrambled += dot(scrambled, scrambled.yx + 29.17);
+        return fract((scrambled.x + scrambled.y) * scrambled.y);
+    }
+
+    float smoothField(vec2 point) {
+        vec2 cell = floor(point);
+        vec2 local = fract(point);
+        vec2 curve = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+        float lower = mix(latticeValue(cell), latticeValue(cell + vec2(1.0, 0.0)), curve.x);
+        float upper = mix(latticeValue(cell + vec2(0.0, 1.0)),
+                          latticeValue(cell + vec2(1.0, 1.0)), curve.x);
+        return mix(lower, upper, curve.y);
+    }
+
+    float cloudDensity(vec2 point, vec2 drift) {
+        float total = 0.0;
+        float amplitude = 0.5;
+        mat2 octaveTurn = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int octave = 0; octave < 9; octave++) {
+            if (octave >= int(detailLayers)) break;
+            total += amplitude * smoothField(point);
+            point = (point * octaveTurn) * 2.0 + drift;
+            amplitude *= forceLevel;
+        }
+        return total;
+    }
+
+    void main() {
+        vec4 source = sampleTexture(sourceLayer.image, screenUv);
+        vec2 plane = layerUv;
+        plane.x *= layerSizePixels.x / layerSizePixels.y;
+        plane += vec2(-shiftAmount.x, shiftAmount.y) / 500.0;
+        plane += mod(vec2(821.921 * randomSeed, 437.317 * randomSeed), vec2(4.365, 7.701));
+        vec2 sampled = (plane - 0.5) * 3.0 / (sizeFactor * elongation) + 0.5;
+        float density = cloudDensity(sampled, vec2(-depthShift.x, depthShift.y) / 100.0);
+        vec4 cloud = mix(colourSlot1, colourSlot2, density) * source.a;
+        gl_FragColor = cloud + source * (1.0 - cloud.a);
+    }
+    ]]></program>
+</effectDefinition>

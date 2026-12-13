@@ -1,0 +1,96 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.edge-gradient-bands" title="Edge Gradient Bands" family="outlines" summary="Distance from the boundary drives a two-colour ramp reaching the chosen width outside the shape." keywords="edge,gradient,contour">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <media key="horizontalDistanceBuffer" sourceKind="passBuffer" />
+        <color key="colourSlot1" value="#FAE965" label="Colour Slot 1" />
+        <color key="colourSlot2" value="#F16751" label="Colour Slot 2" />
+        <numeric key="horizontalSize" value="25.0" minimum="0.0" maximum="100.0" increment="0.1" label="Horizontal Size" />
+        <numeric key="outsetAmount" value="0.0" minimum="0.0" maximum="150.0" increment="0.1" label="Outset Amount" />
+        <numeric key="opacity" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Opacity" valueKind="percentage" />
+        <numeric key="filledOutput" value="1.0" minimum="0.0" maximum="1.0" increment="0.01" label="Filled Output" valueKind="percentage" />
+        <toggle key="fadeAmount" value="false" label="Fade Amount" />
+    </settings>
+    <renderPasses>
+        <renderPass writesTo="horizontalDistanceBuffer" />
+        <renderPass />
+    </renderPasses>
+    <program programKind="fragment"><![CDATA[
+// Distances travel between passes as a fraction of the search
+// cap, split across two 8-bit channels: whole 1/255 steps in the
+// first channel, the leftover fraction of a step in the second.
+// Alpha below one 8-bit step counts as empty.
+const float EMPTY_ALPHA = 1.0 / 255.0;
+vec2 packDistance(float dist, float cap) {
+    float steps = clamp(dist / cap, 0.0, 1.0) * 65025.0;
+    float whole = floor(steps / 255.0);
+    return vec2(whole, steps - whole * 255.0) / 255.0;
+}
+float unpackDistance(vec2 packed, float cap) {
+    return dot(packed, vec2(255.0, 1.0)) / 255.0 * cap;
+}
+vec2 horizontalDistances(float reach, int span, vec2 texel) {
+    vec2 nearest = vec2(reach * 2.0);
+    for (int step = -span; step < span; step++) {
+        float dx = float(step);
+        float alpha = sampleTexture(sourceLayer.image,
+            vec2(screenUv.s + dx * texel.x, screenUv.t)).a;
+        nearest.x = min(nearest.x, alpha > 0.0 ? abs(dx) : reach * 2.0);
+        nearest.y = min(nearest.y, alpha < EMPTY_ALPHA ? abs(dx) : reach * 2.0);
+    }
+    return nearest;
+}
+vec2 verticalDistances(float cap, int span, vec2 texel) {
+    vec2 nearest = vec2(cap * 2.0);
+    for (int step = -span; step < span; step++) {
+        float dy = float(step);
+        vec4 stored = sampleTexture(horizontalDistanceBuffer.image,
+            vec2(screenUv.s, screenUv.t + dy * texel.y));
+        nearest.x = min(nearest.x,
+            length(vec2(unpackDistance(stored.rg, cap), abs(dy))));
+        nearest.y = min(nearest.y,
+            length(vec2(unpackDistance(stored.ba, cap), abs(dy))));
+    }
+    return nearest;
+}
+
+float frameUnit() {
+    // Sizes are measured against a frame whose average side is
+    // 1024 pixels, so settings look alike at any frame size.
+    vec2 dims = textureSizeOf(sourceLayer.dimensions);
+    return (dims.x + dims.y) / 2048.0;
+}
+bool bandHorizontalPass(float reach, int span) {
+    if (passNumber != 0) return false;
+    vec2 dims = textureSizeOf(sourceLayer.dimensions);
+    vec2 nearest = horizontalDistances(reach, span, 1.0 / dims);
+    float cap = max(reach * 2.0, 1.0);
+    gl_FragColor = vec4(packDistance(nearest.x, cap),
+                        packDistance(nearest.y, cap));
+    return true;
+}
+float bandEnvelope(float t, float soft) {
+    float head = smoothstep(0.0, soft, t);
+    return fadeAmount ? smoothstep(1.0, 0.0, t) * head
+                      : head * smoothstep(1.0, 1.0 - soft, t);
+}
+
+void main() {
+    float unit = frameUnit();
+    float outsetPx = outsetAmount * unit;
+    float bandPx = horizontalSize * unit;
+    float reach = outsetPx + bandPx;
+    int span = max(1, int(reach));
+    if (bandHorizontalPass(reach, span)) return;
+    vec2 dims = textureSizeOf(sourceLayer.dimensions);
+    float distFilled = verticalDistances(max(reach * 2.0, 1.0), span, 1.0 / dims).x;
+    vec4 base = sampleTexture(sourceLayer.image, screenUv.st);
+    float soft = 0.5 / bandPx;
+    float t = clamp((distFilled - outsetPx) / bandPx, 0.0, 1.0);
+    vec4 halo = mix(colourSlot1, colourSlot2, t) * opacity
+        * bandEnvelope(t, soft) * (1.0 - base.a);
+    vec4 kept = base * filledOutput;
+    gl_FragColor = kept * (1.0 - halo.a) + halo;
+}
+]]></program>
+</effectDefinition>

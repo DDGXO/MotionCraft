@@ -1,0 +1,56 @@
+:root {
+    --accent: #e5e5e5 !important;
+    --primary: #e5e5e5 !important;
+    --mc-accent: #e5e5e5 !important;
+    --mc-accent-2: #b3b3b3 !important;
+    --mc-accent-hover: #ffffff !important;
+    --mc-accent-dim: rgba(255, 255, 255, 0.12) !important;
+    --mc-primary: #e5e5e5 !important;
+    --mc-highlight: #ffffff !important;
+    --mc-danger: #d4d4d4 !important;
+    --mc-warning: #c0c0c0 !important;
+    --mc-success: #e5e5e5 !important;
+}
+
+#mc-mobile-root, #mc-home-root, #mcMtPanel,
+.mc-modal, .mc-popup, .mc-sheet,
+.mc-dock-panel, .mc-bar, .mc-fab, .mc-dialog {
+    accent-color: #d4d4d4 !important;
+}
+
+#mc-mobile-root .mc-icon-btn img,
+#mc-mobile-root .mc-tool-btn img,
+#mc-home-root .mc-icon-btn img,
+.mc-nav-btn img, .mc-playbar-btn img {
+    filter: brightness(0) invert(1);
+    opacity: 1;
+}
+
+canvas, video, .mc-fx-thumb, .mc-fx-thumb img,
+#mc-fx-grid img, .mc-media-preview,
+.mc-media-thumb img, .mc-proj-thumb img {
+    filter: none !important;
+}
+
+#mc-mobile-root button.active, #mc-mobile-root .active,
+#mc-mobile-root .selected, #mc-home-root .active,
+#mcMtPanel .active, .mc-mt-tab.active,
+.mc-tab-btn.active, .mc-seg-btn.active {
+    color: #ffffff !important;
+    background-color: #3a3a3a !important;
+    border-color: #a3a3a3 !important;
+}
+
+#mc-mobile-root .mc-btn-primary, #mc-home-root .mc-btn-primary,
+.mc-primary-btn, .btn.primary {
+    color: #111111 !important;
+    background: #e5e5e5 !important;
+    border-color: #ffffff !important;
+}
+
+#mc-mobile-root .mc-btn-primary:hover,
+#mc-home-root .mc-btn-primary:hover,
+.mc-primary-btn:hover, .btn.primary:hover {
+    color: #000000 !important;
+    background: #ffffff !important;
+}

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.stroke-colour" title="Stroke Colour" summary="Vector outline colour only; fill and line thickness are left alone." family="outlines" keywords="drawing,stroke,colour,vector,pop">
+  <settings>
+    <color key="chosenColour" value="#2D1EF6" label="Chosen Colour" />
+  </settings>
+</effectDefinition>

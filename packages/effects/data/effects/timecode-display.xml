@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.timecode-display" title="Timecode Display" summary="Elapsed time rendered as text, down to frames or hundredths of a second." family="words" keywords="text,auto,utility">
+  <settings>
+    <toggle key="relativeAmount" value="false" label="Relative Amount" />
+    <toggle key="frameCount" value="true" label="Frame Count" />
+  </settings>
+  <behavior language="javascript"><![CDATA[
+    function pad2(value) {
+      return String(value).padStart(2, "0");
+    }
+    function evaluateFrame(frame, layer, settings) {
+      const seconds = settings.relativeAmount
+        ? frame.time * frame.duration + frame.startOffset
+        : frame.absoluteTime;
+      const totalFrames = settings.relativeAmount
+        ? seconds * frame.fps
+        : frame.index;
+      let hour;
+      let minute;
+      let second;
+      let fraction;
+      if (settings.frameCount) {
+        const frames = Math.trunc(totalFrames);
+        const perHour = 3600 * frame.fps;
+        const perMinute = 60 * frame.fps;
+        hour = Math.trunc(frames / perHour);
+        minute = Math.trunc((frames % perHour) / perMinute);
+        second = Math.trunc((frames % perMinute) / frame.fps);
+        fraction = Math.trunc(frames % frame.fps);
+      } else {
+        hour = Math.trunc(seconds / 3600);
+        minute = Math.trunc((seconds % 3600) / 60);
+        second = Math.trunc(seconds % 60);
+        fraction = Math.trunc((seconds % 1) * 100);
+      }
+      const head = hour > 0
+        ? [pad2(hour), pad2(minute), pad2(second)]
+        : [pad2(minute), pad2(second)];
+      layer.text = head.join(":")
+        + (settings.frameCount ? ":" : ".") + pad2(fraction);
+      return layer;
+    }
+  ]]></behavior>
+</effectDefinition>

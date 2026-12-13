@@ -1,0 +1,22 @@
+{
+  "name": "motioncraft",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "MotionCraft, a web-based motion editor.",
+  "author": "DGXO",
+  "repository": "https://github.com/DDGXO/MotionCraft.git",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/*",
+    "addon/preset/*"
+  ],
+  "scripts": {
+    "start": "node services/server/server.cjs",
+    "test": "node tests/boot-check.mjs"
+  }
+}

@@ -1,0 +1,149 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.turbulence-shift-deep" title="Turbulence Shift Deep" summary="Displaces the picture by turbulence along axes, away from centre, or rotating, with bias." family="warp" keywords="distort,fractal,glitch">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="depthShift" label="Depth Shift" />
+    <vector2 key="shiftAmount" label="Shift Amount" />
+    <numeric key="effectPower" value="0.25" minimum="0.0" maximum="2.5" label="Effect Power" increment="0.001" />
+    <numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+    <choice key="heading" value="4">
+      <option label="Phi Angle" value="5" activates="limitSamplingAxis" />
+      <option label="Radial Direction" value="3" activates="limitSamplingAxis" />
+      <option label="Phi Radius" value="4" />
+      <option label="Horizontal Value" value="0" activates="limitSamplingAxis" />
+      <option label="Vertical Value" value="1" activates="limitSamplingAxis" />
+      <option label="Both Axes" value="2" />
+    </choice>
+    <numeric key="sizeFactor" value="1.0" minimum="0.01" maximum="50.0" label="Size Factor" increment="0.01" />
+    <vector2 key="elongation" minimum="0.01,0.01" maximum="10, 10" value="1.0, 1.0" increment="0.01" label="Elongation" />
+    <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+    <toggle key="limitSamplingAxis" value="true" label="Limit Sampling Axis" initiallyEnabled="false" />
+    <toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+    <range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+    <numeric key="biasLevel" value="0.0" minimum="-1" maximum="1" label="Bias Level" increment="0.001" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+    float fold289(float value) {
+      return value - floor(value / 289.0) * 289.0;
+    }
+    float permuteValue(float value) {
+      return fold289((value * 34.0 + 1.0) * value);
+    }
+    float cornerHash(vec3 cell, vec3 step) {
+      float hashed = permuteValue(cell.z + step.z);
+      hashed = permuteValue(hashed + cell.y + step.y);
+      return permuteValue(hashed + cell.x + step.x);
+    }
+    float cornerContribution(float hash, vec3 offset) {
+      float remainder = hash - 49.0 * floor(hash / 49.0);
+      float column = floor(remainder / 7.0);
+      float row = floor(remainder - 7.0 * column);
+      vec2 gradient = vec2(column, row) * (2.0 / 7.0) - 13.0 / 14.0;
+      float height = 1.0 - abs(gradient.x) - abs(gradient.y);
+      float fold = height <= 0.0 ? -1.0 : 0.0;
+      vec2 signs = floor(gradient) * 2.0 + 1.0;
+      vec3 direction = vec3(gradient + signs * fold, height);
+      float normalizer = 1.79284291400159
+        - 0.85373472095314 * dot(direction, direction);
+      direction *= normalizer;
+      float weight = max(0.6 - dot(offset, offset), 0.0);
+      weight *= weight;
+      return weight * weight * dot(direction, offset);
+    }
+    float simplexField(vec3 point) {
+      float skew = dot(point, vec3(1.0 / 3.0));
+      vec3 cell = floor(point + skew);
+      vec3 start = point - cell + dot(cell, vec3(1.0 / 6.0));
+      vec3 order = step(start.yzx, start.xyz);
+      vec3 opposite = vec3(1.0) - order;
+      vec3 step1 = min(order, opposite.zxy);
+      vec3 step2 = max(order, opposite.zxy);
+      vec3 wrappedCell = vec3(fold289(cell.x), fold289(cell.y),
+        fold289(cell.z));
+      float total = cornerContribution(
+        cornerHash(wrappedCell, vec3(0.0)), start);
+      total += cornerContribution(cornerHash(wrappedCell, step1),
+        start - step1 + 1.0 / 6.0);
+      total += cornerContribution(cornerHash(wrappedCell, step2),
+        start - step2 + 1.0 / 3.0);
+      total += cornerContribution(cornerHash(wrappedCell, vec3(1.0)),
+        start - 0.5);
+      return 42.0 * total;
+    }
+    float layeredSurge(vec2 point, vec2 parallax, float moment) {
+      float total = 0.0;
+      float weight = 0.5;
+      vec2 walk = point;
+      for (int step = 0; step < 9; step++) {
+        if (step >= int(detailLayers)) break;
+        total += weight * abs(simplexField(vec3(walk, moment)));
+        walk = walk * 2.0 + parallax;
+        weight *= 0.5;
+      }
+      return total;
+    }
+
+    float displacementAt(vec2 point, vec2 parallax, float moment) {
+      return (layeredSurge(point, parallax, moment) + biasLevel - 0.25)
+        * effectPower * 2.0;
+    }
+    vec2 spinAroundOrigin(vec2 point, float turn) {
+      vec2 basis = vec2(cos(turn), sin(turn));
+      return vec2(dot(point, vec2(basis.x, -basis.y)),
+        dot(point, vec2(basis.y, basis.x)));
+    }
+    void main() {
+      vec2 anchor = screenCoordinates ? screenUv : layerUv;
+      float aspect = screenCoordinates
+        ? screenSizePixels.x / screenSizePixels.y
+        : layerSizePixels.x / layerSizePixels.y;
+      vec2 field = vec2(anchor.x * aspect, anchor.y)
+        + shiftAmount * vec2(-0.002, 0.002);
+      vec2 parallax = depthShift * vec2(-0.01, 0.01);
+      vec2 scaleValue = vec2(sizeFactor * elongation.y,
+        sizeFactor * elongation.x);
+      if (screenCoordinates) scaleValue = scaleValue.yx;
+      vec2 samplePoint = field - vec2(0.5);
+      if (limitSamplingAxis) {
+        if (heading == 0) samplePoint = vec2(0.0, field.y - 0.5);
+        else if (heading == 1) samplePoint = vec2(field.x - 0.5, 0.0);
+        else if (heading == 5) {
+          samplePoint = vec2(0.0, length(field - vec2(0.5)));
+        } else if (heading != 2 && heading != 4) {
+          samplePoint = vec2(
+            abs(atan(field.x - 0.5, field.y - 0.5) / 6.28318) * 2.0,
+            0.0);
+        }
+      }
+
+      float primary = displacementAt((samplePoint - vec2(0.5)) / scaleValue + vec2(0.5), parallax,
+        patternEvolution + 7391.935 * randomSeed);
+      vec2 source = anchor;
+      if (heading == 0) {
+        source.x += primary;
+      } else if (heading == 1) {
+        source.y += primary;
+      } else if (heading == 2 || heading == 4) {
+        float second = displacementAt(samplePoint / scaleValue + vec2(0.5), parallax,
+          patternEvolution + 3937.7249 * (randomSeed + 6.3379));
+        if (heading == 2) {
+          source += vec2(primary, second);
+        } else {
+          source += normalize(source - 0.5) * primary;
+          source = spinAroundOrigin(source, second);
+        }
+      } else {
+        if (heading == 5) {
+          source = spinAroundOrigin(source, primary);
+        } else {
+          source += normalize(source - 0.5) * primary;
+        }
+      }
+      if (!screenCoordinates) {
+        source = (vec4(source, 0.0, 1.0) * layerToScreenMatrix).xy;
+      }
+      vec2 inside = step(vec2(0.0), source) * step(source, vec2(1.0));
+      gl_FragColor = sampleTexture(sourceLayer.image, source) * inside.x * inside.y;
+    }
+]]></program>
+</effectDefinition>

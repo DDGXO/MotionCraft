@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.rough-edge-texture" title="Rough Edge Texture" summary="Eats the layer edge into jagged unevenness following evolving noise detail." family="outlines" keywords="edge,drawing,glitch">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="effectPower" value="0.2" minimum="0.0" maximum="2.5" label="Effect Power" increment="0.001" />
+        <numeric key="patternEvolution" value="0.0" minimum="-50" maximum="50" label="Pattern Evolution" increment="0.01" />
+        <numeric key="fineDetail" value="1.0" minimum="0.01" maximum="50.0" label="Fine Detail" increment="0.01" />
+        <numeric key="randomSeed" value="0.0" minimum="0.0" maximum="5.0" increment="0.01" label="Random Seed" />
+        <range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+float latticeHash(vec3 cell) {
+    return fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+}
+float valueNoise(vec3 point) {
+    vec3 cell = floor(point);
+    vec3 fracPart = point - cell;
+    vec3 blend = fracPart * fracPart * (3.0 - 2.0 * fracPart);
+    float corner000 = latticeHash(cell);
+    float corner100 = latticeHash(cell + vec3(1.0, 0.0, 0.0));
+    float corner010 = latticeHash(cell + vec3(0.0, 1.0, 0.0));
+    float corner110 = latticeHash(cell + vec3(1.0, 1.0, 0.0));
+    float corner001 = latticeHash(cell + vec3(0.0, 0.0, 1.0));
+    float corner101 = latticeHash(cell + vec3(1.0, 0.0, 1.0));
+    float corner011 = latticeHash(cell + vec3(0.0, 1.0, 1.0));
+    float corner111 = latticeHash(cell + vec3(1.0, 1.0, 1.0));
+    return mix(
+        mix(mix(corner000, corner100, blend.x),
+            mix(corner010, corner110, blend.x), blend.y),
+        mix(mix(corner001, corner101, blend.x),
+            mix(corner011, corner111, blend.x), blend.y),
+        blend.z);
+}
+float ridgedTurbulence(vec2 position) {
+    float total = 0.0;
+    float amplitude = 0.5;
+    float depth = patternEvolution + 7391.935 * randomSeed;
+    vec2 point = position;
+    for (int octave = 0; octave < 9; octave++) {
+        if (octave >= int(detailLayers)) break;
+        total += amplitude * abs(valueNoise(vec3(point, depth)) * 2.0 - 1.0);
+        point *= 2.0;
+        amplitude *= 0.5;
+    }
+    return total;
+}
+void main() {
+    vec2 aspectPoint = vec2(
+        layerUv.x * layerSizePixels.x / layerSizePixels.y, layerUv.y);
+    vec2 measured = (aspectPoint - 0.5) * fineDetail * 5.0 + 0.5;
+    float shift = (ridgedTurbulence(measured) * 0.72 - 0.1)
+        * effectPower * 0.1;
+    vec2 uv = layerUv + normalize(layerUv - 0.5) * shift;
+    vec2 screenPoint = (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy;
+    vec4 sampled = sampleTexture(sourceLayer.image, screenPoint);
+    gl_FragColor = sampled * sampled.a;
+}
+]]></program>
+</effectDefinition>

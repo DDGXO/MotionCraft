@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.vortex-blur" title="Vortex Blur" summary="Blur dragged around a vortex within a set reach of the centre." family="soft-focus" keywords="distort,fun,blur">
+  <settings>
+    <media key="sourceLayer" sourceKind="layerContent" />
+    <vector2 key="middlePoint" label="Middle Point" />
+    <numeric key="effectPower" value="0.1" minimum="-0.5" maximum="0.5" label="Effect Power" increment="0.001" />
+    <numeric key="radialReach" value="0.3" minimum="0.0" maximum="0.8" label="Radial Reach" increment="0.01" />
+  </settings>
+  <program programKind="fragment" precisionLevel="high"><![CDATA[
+float twistAmount(float power) {
+  float triangle = power <= 0.5 ? power * 2.0 : 2.0 - power * 2.0;
+  return triangle;
+}
+vec4 spiralGather(float power) {
+  vec2 anchor = vec2(layerCenterPixels.x + middlePoint.x,
+                     screenSizePixels.y - layerCenterPixels.y - middlePoint.y)
+              / screenSizePixels;
+  vec2 aspect = screenSizePixels.y > screenSizePixels.x
+    ? vec2(1.0, screenSizePixels.y / screenSizePixels.x)
+    : vec2(screenSizePixels.x / screenSizePixels.y, 1.0);
+  vec2 plane = (screenUv - anchor) * aspect;
+  float radius = length(plane);
+  if (radius >= radialReach || radialReach <= 0.0) {
+    return sampleTexture(sourceLayer.image, plane / aspect + anchor);
+  }
+  float depth = (radialReach - radius) / radialReach;
+  float triangle = twistAmount(power);
+  float arcPixels = abs(radius * depth * depth * triangle * 25.13272
+                        * textureSizeOf(sourceLayer.dimensions).x * 10.0);
+  int taps = int(clamp(arcPixels, 1.01, 2000.01));
+  float startRing = max(radialReach - abs(effectPower) * depth, radius);
+  vec4 acc = vec4(0.0);
+  float taken = 0.0;
+  int steps = int((radialReach - startRing) * float(taps)) + 1;
+  for (int i = 0; i < steps; i++) {
+    float ring = startRing + float(i) / float(taps);
+    float falloff = (radialReach - ring) / radialReach;
+    float turn = falloff * falloff * triangle * 25.13272;
+    float shrink = 1.0 - float(i) / float(taps);
+    vec2 point = plane * shrink;
+    float c = cos(turn); float s = sin(turn);
+    vec2 spun = vec2(point.x * c - point.y * s, point.x * s + point.y * c);
+    acc += sampleTexture(sourceLayer.image, spun / aspect + anchor);
+    taken += 1.0;
+  }
+  return acc / max(taken, 1.0);
+}
+
+void main() { gl_FragColor = spiralGather(effectPower); }
+]]></program>
+</effectDefinition>

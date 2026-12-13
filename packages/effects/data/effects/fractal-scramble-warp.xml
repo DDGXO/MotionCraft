@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.fractal-scramble-warp" title="Fractal Scramble Warp" summary="Displaces pixels with a fractal map set by placement and depth points, for heat or uneven glass." family="warp" keywords="distort,fractal,glitch">
+<settings>
+<media key="sourceLayer" sourceKind="layerContent" />
+<vector2 key="placement" label="Placement" />
+<vector2 key="depthShift" label="Depth Shift" />
+<numeric key="vectorMagnitude" value="0.2" minimum="-5.0" maximum="5.0" label="Vector Magnitude" increment="0.005" />
+<numeric key="fineDetail" value="1.0" minimum="0.1" maximum="4.0" label="Fine Detail" increment="0.01" />
+<numeric key="layerSpacing" value="0.5" minimum="0.25" maximum="0.75" label="Layer Spacing" increment="0.01" />
+<toggle key="screenCoordinates" value="false" label="Screen Coordinates" />
+<range key="detailLayers" value="6" minimum="1" maximum="9" label="Detail Layers" increment="1" valueKind="wholeNumber" />
+</settings>
+<program programKind="fragment" precisionLevel="high"><![CDATA[
+float latticeValue(vec2 cell) {
+  return fract(sin(dot(cell, vec2(149.3, 71.7))) * 29741.13);
+}
+float smoothLattice(vec2 point) {
+  vec2 cell = floor(point);
+  vec2 local = point - cell;
+  vec2 blend = local * local * (3.0 - 2.0 * local);
+  vec4 corners = vec4(
+    latticeValue(cell), latticeValue(cell + vec2(1.0, 0.0)),
+    latticeValue(cell + vec2(0.0, 1.0)),
+    latticeValue(cell + vec2(1.0, 1.0)));
+  vec2 rows = mix(corners.xz, corners.yw, blend.x);
+  return mix(rows.x, rows.y, blend.y);
+}
+vec2 layeredOffset(vec2 origin, vec2 drift) {
+  vec2 walkA = origin;
+  vec2 walkB = origin + vec2(25.3, 12.9) * 3.0 * fineDetail;
+  vec2 total = vec2(0.0);
+  float weight = 0.5;
+  for (int step = 0; step < 9; step++) {
+    if (step >= int(detailLayers)) break;
+    total += weight * vec2(smoothLattice(walkA), smoothLattice(walkB));
+    walkA = walkA * 2.0 + drift;
+    walkB = walkB * 2.0 + drift;
+    weight *= layerSpacing;
+  }
+  return total - vec2(0.5);
+}
+void main() {
+  vec2 anchor = screenCoordinates ? screenUv : layerUv;
+  float aspect = screenCoordinates
+    ? screenSizePixels.x / screenSizePixels.y
+    : layerSizePixels.x / layerSizePixels.y;
+  vec2 field = vec2(anchor.x * aspect, anchor.y) + placement * vec2(-0.001, 0.001);
+  vec2 drift = depthShift * vec2(-0.005, 0.005);
+  vec2 origin = (field - vec2(0.5)) * 3.0 * fineDetail + vec2(0.5);
+  vec2 shifted = anchor + layeredOffset(origin, drift) * vectorMagnitude;
+  vec2 at = screenCoordinates ? shifted
+    : (vec4(shifted, 0.0, 1.0) * layerToScreenMatrix).xy;
+  gl_FragColor = sampleTexture(sourceLayer.image, at);
+}
+]]></program>
+</effectDefinition>
