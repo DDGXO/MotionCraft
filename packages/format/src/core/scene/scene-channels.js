@@ -1,4 +1,5 @@
 import { resolveEasingFunction } from '../easing/easing.js';
+import { audioEasingBlend } from './audio-easing.js';
 
 // Runtime animated channels: { value: [...], keyframes: [{ timeSec, value,
 // easing, easingCurve }] } where timeSec is in seconds relative to the layer start, so extending the
@@ -54,8 +55,18 @@ function evaluateChannelInto(channel, timeSeconds, outBuffer = [0, 0, 0, 0]) {
   const span = endFrame.timeSec - startFrame.timeSec;
   if (!(span > 1e-9)) return copyFrameValues(startFrame.value, outBuffer);
   let blend = (timeSeconds - startFrame.timeSec) / span;
-  const easing = resolveEasingFunction(endFrame.easing);
-  if (easing) blend = easing(blend);
+  // Audio easing addon: when this exact interval is bound to an audio
+  // envelope, the envelope drives the progress instead of the easing
+  // curve. Unbound channels take the plain easing path unchanged.
+  const drivenBlend = audioEasingBlend(
+    channel, startFrame, endFrame, timeSeconds, blend,
+  );
+  if (drivenBlend !== null) {
+    blend = drivenBlend;
+  } else {
+    const easing = resolveEasingFunction(endFrame.easing);
+    if (easing) blend = easing(blend);
+  }
 
   startFrame.value.forEach((startValue, index) => {
     const endValue = endFrame.value[index] ?? startValue;

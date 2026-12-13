@@ -1,10 +1,20 @@
 {
+  "schemaVersion": 1,
   "id": "preset-support",
   "name": "Preset Support",
   "version": "0.0.1",
   "category": "preset",
   "description": "Bundled support addon: opens external preset XML files by translating them into MotionCraft native projects, and exports native projects back to preset XML.",
   "entry": "handler.cjs",
+  "engines": {
+    "motioncraft": ">=0.0.1 <1.0.0",
+    "api": "^1.0.0"
+  },
+  "permissions": [
+    "import-file",
+    "export-file",
+    "contributions"
+  ],
   "capabilities": [
     {
       "type": "import-file",
@@ -19,6 +29,24 @@
       "label": "Export preset XML file",
       "buttonLabel": "Export XML",
       "accept": ".xml,text/xml,application/xml"
+    }
+  ],
+  "contributions": [
+    {
+      "kind": "menu",
+      "id": "preset-import-menu",
+      "slot": "home",
+      "priority": 10,
+      "label": "Import preset file",
+      "capabilityId": "preset-file"
+    },
+    {
+      "kind": "panel",
+      "id": "preset-export-panel",
+      "slot": "export",
+      "priority": 10,
+      "label": "Export preset XML",
+      "capabilityId": "preset-xml"
     }
   ]
 }

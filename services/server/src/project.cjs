@@ -29,6 +29,32 @@ function isNativeProjectDocument(value) {
   );
 }
 
+// Stored project size for the home list: the project document plus its
+// uploaded media. Metadata (including the cached thumbnail) is excluded,
+// so the number tracks the project itself rather than its preview.
+function projectSizeBytes(id) {
+  let total = 0;
+  const addFile = (filePath) => {
+    try { total += fs.statSync(filePath).size; } catch { /* missing file */ }
+  };
+  addFile(projectFile(id));
+  if (!total) addFile(legacySceneFile(id));
+  const uploadsFolder = path.join(projectFolder(id), "uploads");
+  const walk = (folder, depth) => {
+    if (depth > 4) return;
+    let entries = [];
+    try { entries = fs.readdirSync(folder, { withFileTypes: true }); }
+    catch { return; }
+    for (const entry of entries) {
+      const entryPath = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(entryPath, depth + 1);
+      else if (entry.isFile()) addFile(entryPath);
+    }
+  };
+  walk(uploadsFolder, 0);
+  return total;
+}
+
 function summarizeProject(id, meta) {
   let { width, height, fps } = meta;
   if (!width || !height) {
@@ -51,6 +77,7 @@ function summarizeProject(id, meta) {
     lastSeen: meta.lastSeen || 0, updatedAt: meta.updatedAt || 0,
     hasPassword: Boolean(meta.passwordHash),
     width: width || 720, height: height || 1280, fps: fps || 30,
+    sizeBytes: projectSizeBytes(id),
     thumb: meta.thumb || null,
   };
 }

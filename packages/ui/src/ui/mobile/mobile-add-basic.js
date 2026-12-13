@@ -50,7 +50,11 @@ const OBJECT_CHOICES = [
   { id: 'addCameraObject', dataId: 'mc-add-camera-btn', title: 'Camera', icon: './icons/icon-039.svg', alt: 'Camera' },
   { id: 'addNullObject', dataId: 'mc-add-null-btn', title: 'Null Object', icon: './icons/icon-103.svg', alt: 'Null' },
   { id: 'addEmptyGroup', dataId: 'mc-add-group-btn', title: 'Empty Group', icon: './icons/icon-067.svg', alt: 'Group' },
-  { id: 'addElementsProjects', dataId: 'mc-add-elements-btn', title: 'Elements', icon: './icons/icon-004.svg', alt: 'Elements' }
+  { id: 'addElementsProjects', dataId: 'mc-add-elements-btn', title: 'Elements', icon: './icons/icon-004.svg', alt: 'Elements' },
+  { id: 'addBox3dObject', dataId: 'mc-add-box3d-btn', title: '3D Box', icon: './icons/icon-067.svg', alt: '3D Box' },
+  { id: 'addSphere3dObject', dataId: 'mc-add-sphere3d-btn', title: '3D Sphere', icon: './icons/icon-067.svg', alt: '3D Sphere' },
+  { id: 'addPlane3dObject', dataId: 'mc-add-plane3d-btn', title: '3D Plane', icon: './icons/icon-067.svg', alt: '3D Plane' },
+  { id: 'addLightObject', dataId: 'mc-add-light-btn', title: 'Light', icon: './icons/icon-039.svg', alt: 'Light' }
 ];
 
 function wireObjectButton(primaryId, fallbackId, action) {
@@ -58,11 +62,11 @@ function wireObjectButton(primaryId, fallbackId, action) {
   if (button) button.addEventListener('click', action);
 }
 
-async function addObjectThrough(method, pickFallback) {
+async function addObjectThrough(method, pickFallback, argument) {
   closeAddPopup();
   const internal = host();
   if (!internal || !internal[method]) return;
-  const created = await internal[method]();
+  const created = await internal[method](argument);
   const target = created || (pickFallback ? pickFallback(internal) : null);
   if (target && internal.selectLayer) internal.selectLayer(target);
 }
@@ -91,6 +95,10 @@ export function renderAddObjects() {
     return layers ? layers[layers.length - 1] : null;
   }));
   wireObjectButton('addEmptyGroup', 'mc-add-group-btn', () => addObjectThrough('addGroupLayer'));
+  wireObjectButton('addBox3dObject', 'mc-add-box3d-btn', () => addObjectThrough('addObject3dLayer', null, 'box'));
+  wireObjectButton('addSphere3dObject', 'mc-add-sphere3d-btn', () => addObjectThrough('addObject3dLayer', null, 'sphere'));
+  wireObjectButton('addPlane3dObject', 'mc-add-plane3d-btn', () => addObjectThrough('addObject3dLayer', null, 'plane'));
+  wireObjectButton('addLightObject', 'mc-add-light-btn', () => addObjectThrough('addLightLayer', null, 'point'));
 
   const elementsButton = document.getElementById('mc-add-elements-btn');
   if (elementsButton) {

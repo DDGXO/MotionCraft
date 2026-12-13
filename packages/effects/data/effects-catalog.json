@@ -904,6 +904,85 @@
   ]
  },
  {
+  "id": "motioncraft.effect.duotone-grade",
+  "file": "duotone-grade.xml",
+  "name": "Duotone Grade",
+  "category": "colour-lab",
+  "categoryLabel": "Colour Lab",
+  "desc": "Two-ink print grade: deep shadows take one colour, bright areas another, and the middle tones pass through a third.",
+  "tags": [
+   "colour",
+   "duotone",
+   "print",
+   "grade"
+  ],
+  "settings": [
+   {
+    "key": "shadowColour",
+    "kind": "color",
+    "valueKind": "color",
+    "label": "Shadow Colour",
+    "value": "#14213D",
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "midtoneColour",
+    "kind": "color",
+    "valueKind": "color",
+    "label": "Midtone Colour",
+    "value": "#E4572E",
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "highlightColour",
+    "kind": "color",
+    "valueKind": "color",
+    "label": "Highlight Colour",
+    "value": "#F7E8C3",
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "contrast",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Contrast",
+    "value": 1.15,
+    "minimum": 0,
+    "maximum": 2.5,
+    "increment": 0.01,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "midpoint",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Midpoint",
+    "value": 0.5,
+    "minimum": 0.05,
+    "maximum": 0.95,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   },
+   {
+    "key": "mixAmount",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Mix Amount",
+    "value": 1,
+    "minimum": 0,
+    "maximum": 1,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   }
+  ]
+ },
+ {
   "id": "motioncraft.effect.gradient-colour-map",
   "file": "gradient-colour-map.xml",
   "name": "Gradient Colour Map",
@@ -3990,6 +4069,70 @@
     "minimum": 0,
     "maximum": 3600,
     "increment": 0.5
+   }
+  ]
+ },
+ {
+  "id": "motioncraft.effect.optical-flow-blur",
+  "file": "optical-flow-blur.xml",
+  "name": "Optical Flow Blur",
+  "category": "soft-focus",
+  "categoryLabel": "Soft Focus and Blur",
+  "desc": "Motion smear that follows the shapes themselves, blurring along edges and along the layer travel.",
+  "tags": [
+   "blur",
+   "flow",
+   "motion",
+   "edges"
+  ],
+  "settings": [
+   {
+    "key": "blurLength",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Blur Length",
+    "value": 40,
+    "minimum": 0,
+    "maximum": 120,
+    "increment": 0.5,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "sensitivity",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Sensitivity",
+    "value": 1.5,
+    "minimum": 0,
+    "maximum": 4,
+    "increment": 0.05,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "velocityInfluence",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Velocity Influence",
+    "value": 1,
+    "minimum": 0,
+    "maximum": 3,
+    "increment": 0.05,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "falloff",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Falloff",
+    "value": 2.2,
+    "minimum": 0.5,
+    "maximum": 6,
+    "increment": 0.1,
+    "percentage": false,
+    "degrees": false
    }
   ]
  },
@@ -8138,6 +8281,94 @@
     "minimum": 1,
     "maximum": 9,
     "increment": 1,
+    "percentage": false,
+    "degrees": false
+   }
+  ]
+ },
+ {
+  "id": "motioncraft.effect.scanlines",
+  "file": "scanlines.xml",
+  "name": "Scanlines",
+  "category": "outlines",
+  "categoryLabel": "Outlines and Print",
+  "desc": "Old tube-screen lines laid over the picture, with a colour grille and a slow roll for a broadcast feel.",
+  "tags": [
+   "retro",
+   "screen",
+   "print",
+   "lines"
+  ],
+  "settings": [
+   {
+    "key": "lineCount",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Line Count",
+    "value": 90,
+    "minimum": 8,
+    "maximum": 400,
+    "increment": 1,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "darkness",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Darkness",
+    "value": 0.55,
+    "minimum": 0,
+    "maximum": 1,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   },
+   {
+    "key": "lineWidth",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Line Width",
+    "value": 0.45,
+    "minimum": 0.05,
+    "maximum": 0.95,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   },
+   {
+    "key": "softness",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Softness",
+    "value": 0.18,
+    "minimum": 0,
+    "maximum": 0.5,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   },
+   {
+    "key": "colourGrille",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Colour Grille",
+    "value": 0.35,
+    "minimum": 0,
+    "maximum": 1,
+    "increment": 0.01,
+    "percentage": true,
+    "degrees": false
+   },
+   {
+    "key": "rollSpeed",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Roll Speed",
+    "value": 6,
+    "minimum": -60,
+    "maximum": 60,
+    "increment": 0.5,
     "percentage": false,
     "degrees": false
    }
@@ -12812,6 +13043,95 @@
   ]
  },
  {
+  "id": "motioncraft.effect.spring-swing",
+  "file": "spring-swing.xml",
+  "name": "Spring Swing",
+  "category": "motion",
+  "categoryLabel": "Motion and Shake",
+  "desc": "Sprung sign motion: the layer swings past rest, overshoots, and settles like it hangs from a spring.",
+  "tags": [
+   "transform",
+   "spring",
+   "swing",
+   "overshoot",
+   "auto"
+  ],
+  "settings": [
+   {
+    "key": "swingAngle",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Swing Angle",
+    "value": 26,
+    "minimum": -90,
+    "maximum": 90,
+    "increment": 0.5,
+    "percentage": false,
+    "degrees": true
+   },
+   {
+    "key": "restAngle",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Rest Angle",
+    "value": 0,
+    "minimum": -180,
+    "maximum": 180,
+    "increment": 0.5,
+    "percentage": false,
+    "degrees": true
+   },
+   {
+    "key": "springRate",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Spring Rate",
+    "value": 1.4,
+    "minimum": 0.1,
+    "maximum": 6,
+    "increment": 0.05,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "damping",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Damping",
+    "value": 2.2,
+    "minimum": 0,
+    "maximum": 8,
+    "increment": 0.05,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "repeatEvery",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Repeat Every",
+    "value": 2.5,
+    "minimum": 0.5,
+    "maximum": 10,
+    "increment": 0.1,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "bobAmount",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Bob Amount",
+    "value": 12,
+    "minimum": 0,
+    "maximum": 200,
+    "increment": 1,
+    "percentage": false,
+    "degrees": false
+   }
+  ]
+ },
+ {
   "id": "motioncraft.effect.steady-spin",
   "file": "steady-spin.xml",
   "name": "Steady Spin",
@@ -14612,6 +14932,116 @@
     "label": "Blend Hue Smoothly",
     "value": 0,
     "percentage": false,
+    "degrees": false
+   }
+  ]
+ },
+ {
+  "id": "motioncraft.effect.spiral-repeat",
+  "file": "spiral-repeat.xml",
+  "name": "Spiral Repeat",
+  "category": "copies",
+  "categoryLabel": "Copies and Repeats",
+  "desc": "Copies curling outward on a spiral, shrinking and fading as the spiral opens.",
+  "tags": [
+   "repeat",
+   "spiral"
+  ],
+  "settings": [
+   {
+    "key": "quantity",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Quantity",
+    "value": 14,
+    "minimum": 1,
+    "maximum": 64,
+    "increment": 1,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "turns",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Turns",
+    "value": 1.5,
+    "minimum": 0,
+    "maximum": 6,
+    "increment": 0.05,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "innerRadius",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Inner Radius",
+    "value": 30,
+    "minimum": 0,
+    "maximum": 2000,
+    "increment": 1,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "outerRadius",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Outer Radius",
+    "value": 340,
+    "minimum": 0,
+    "maximum": 3000,
+    "increment": 1,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "startAngle",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Start Angle",
+    "value": 0,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "percentage": false,
+    "degrees": true
+   },
+   {
+    "key": "endScale",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "End Scale",
+    "value": 0.35,
+    "minimum": 0.01,
+    "maximum": 3,
+    "increment": 0.01,
+    "percentage": false,
+    "degrees": false
+   },
+   {
+    "key": "copyTurn",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "Copy Turn",
+    "value": 180,
+    "minimum": -3600,
+    "maximum": 3600,
+    "increment": 1,
+    "percentage": false,
+    "degrees": true
+   },
+   {
+    "key": "endOpacity",
+    "kind": "numeric",
+    "valueKind": "float",
+    "label": "End Opacity",
+    "value": 0.25,
+    "minimum": 0,
+    "maximum": 1,
+    "increment": 0.01,
+    "percentage": true,
     "degrees": false
    }
   ]

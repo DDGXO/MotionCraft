@@ -313,6 +313,92 @@ export function initRuntimePropsBindings(ctx) {
     });
   }
 
+  function bindProps3d(panel, field) {
+    const ensureChannel = (transform, name, fallback) => {
+      if (!transform[name]) {
+        transform[name] = { value: [fallback], keyframes: [] };
+      }
+      return transform[name];
+    };
+    const bindAxis = (selector, property, applyChange) => {
+      const input = field(selector);
+      if (!input) return;
+      input.addEventListener('change', () => {
+        runtime.activeCurveProperty = property;
+        const layer = selectedLayer();
+        if (!layer || !layer.transform) return;
+        layer.userTouched = true;
+        beginEdit();
+        applyChange(layer, Number(input.value) || 0);
+        commitEdit();
+      });
+    };
+    bindAxis('#mc-propZ', 'loc', (layer, value) => {
+      const location = layer.transform.location;
+      const current = Array.isArray(location.value) ? location.value : [0, 0, 0];
+      setKeyableValue(location, [current[0] || 0, current[1] || 0, value], layer);
+    });
+    bindAxis('#mc-propRX', 'rotX', (layer, value) => {
+      setKeyableValue(ensureChannel(layer.transform, 'rotationX', 0), value, layer);
+    });
+    bindAxis('#mc-propRY', 'rotY', (layer, value) => {
+      setKeyableValue(ensureChannel(layer.transform, 'rotationY', 0), value, layer);
+    });
+    bindAxis('#mc-propSZ', 'scZ', (layer, value) => {
+      setKeyableValue(ensureChannel(layer.transform, 'scaleZ', 1), value / 100, layer);
+    });
+
+    const bindObjectField = (selector, applyChange) => {
+      const input = field(selector);
+      if (!input) return;
+      input.addEventListener('change', () => {
+        const layer = selectedLayer();
+        if (!layer) return;
+        beginEdit();
+        applyChange(layer, input);
+        commitEdit();
+      });
+    };
+    bindObjectField('#mc-propPrimitive', (layer, input) => {
+      layer.object3d = layer.object3d || {};
+      layer.object3d.primitive = input.value;
+      runtime.appendLogMessage('[3D] Primitive: ' + input.value);
+    });
+    for (const [selector, axis] of [
+      ['#mc-propDimX', 0], ['#mc-propDimY', 1], ['#mc-propDimZ', 2],
+    ]) {
+      bindObjectField(selector, (layer, input) => {
+        layer.object3d = layer.object3d || {};
+        const dimensions = Array.isArray(layer.object3d.dimensions)
+          ? layer.object3d.dimensions.slice()
+          : [200, 200, 200];
+        dimensions[axis] = Math.max(1, Number(input.value) || 1);
+        layer.object3d.dimensions = dimensions;
+      });
+    }
+    bindObjectField('#mc-propRough', (layer, input) => {
+      layer.object3d = layer.object3d || {};
+      layer.object3d.roughness = Math.max(0, Math.min(1, Number(input.value) || 0));
+    });
+    bindObjectField('#mc-propMetal', (layer, input) => {
+      layer.object3d = layer.object3d || {};
+      layer.object3d.metalness = Math.max(0, Math.min(1, Number(input.value) || 0));
+    });
+    bindObjectField('#mc-propLightKind', (layer, input) => {
+      layer.light = layer.light || {};
+      layer.light.kind = input.value;
+      runtime.appendLogMessage('[3D] Light type: ' + input.value);
+    });
+    bindObjectField('#mc-propLightIntensity', (layer, input) => {
+      layer.light = layer.light || {};
+      layer.light.intensity = Math.max(0, Number(input.value) || 0);
+    });
+    bindObjectField('#mc-propLightRange', (layer, input) => {
+      layer.light = layer.light || {};
+      layer.light.range = Math.max(0, Number(input.value) || 0);
+    });
+  }
+
   function appendPropsKeyframeRow(panel) {
     const keyframeHeading = document.createElement('div');
     keyframeHeading.className = 'mc-props-sec';
@@ -326,6 +412,8 @@ export function initRuntimePropsBindings(ctx) {
     const keyframeButtons = [
       ['P', 'loc'],
       ['R', 'rot'],
+      ['RX', 'rotX'],
+      ['RY', 'rotY'],
       ['S', 'sc'],
       ['O', 'op'],
     ];
@@ -359,6 +447,7 @@ export function initRuntimePropsBindings(ctx) {
   return {
     bindPropsAppearance,
     bindPropsTransform,
+    bindProps3d,
     bindPropsBorderShadow,
     bindPropsText,
     appendPropsKeyframeRow,

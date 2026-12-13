@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.optical-flow-blur" title="Optical Flow Blur" summary="Smears the picture along its own edges and along the layer movement, like motion blur that follows the shapes." family="soft-focus" keywords="blur,flow,motion,edges" allowsOverdraw="true" maximumOverdraw="0.25">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="blurLength" value="40" minimum="0" maximum="120" increment="0.5" label="Blur Length" />
+        <numeric key="sensitivity" value="1.5" minimum="0" maximum="4" increment="0.05" label="Sensitivity" />
+        <numeric key="velocityInfluence" value="1" minimum="0" maximum="3" increment="0.05" label="Velocity Influence" />
+        <numeric key="falloff" value="2.2" minimum="0.5" maximum="6" increment="0.1" label="Falloff" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+// Optical flow blur written for MotionCraft. There is no previous
+// frame to track, so the flow field is estimated from this frame:
+// the local brightness gradient gives the edge direction (blur runs
+// along the edge, never across it), and the layer velocity adds the
+// direction the layer itself is travelling. Flat areas stay sharp.
+float luminance(vec4 colour) {
+    vec3 straight = colour.a > 0.001 ? colour.rgb / colour.a : vec3(0.0);
+    return dot(straight, vec3(0.2126, 0.7152, 0.0722)) * colour.a;
+}
+void main() {
+    vec2 texel = 1.0 / max(screenSizePixels, vec2(1.0));
+    float left = luminance(sampleTexture(sourceLayer.image,
+        screenUv - vec2(texel.x * 2.0, 0.0)));
+    float right = luminance(sampleTexture(sourceLayer.image,
+        screenUv + vec2(texel.x * 2.0, 0.0)));
+    float below = luminance(sampleTexture(sourceLayer.image,
+        screenUv - vec2(0.0, texel.y * 2.0)));
+    float above = luminance(sampleTexture(sourceLayer.image,
+        screenUv + vec2(0.0, texel.y * 2.0)));
+    vec2 gradient = vec2(right - left, above - below);
+    float edgeStrength = length(gradient);
+    float coherence = edgeStrength
+        / (edgeStrength + 0.06 / max(sensitivity, 0.01));
+    vec2 edgeFlow = edgeStrength > 0.0001
+        ? normalize(vec2(-gradient.y, gradient.x)) : vec2(0.0);
+    float speed = length(linearVelocity);
+    vec2 travelFlow = speed > 0.001
+        ? linearVelocity / speed : vec2(0.0);
+    float travelShare = clamp(speed / 80.0, 0.0, 1.0) * velocityInfluence;
+    vec2 flow = edgeFlow * coherence + travelFlow * travelShare;
+    float flowLength = length(flow);
+    float reach = blurLength * clamp(max(coherence * sensitivity,
+        travelShare), 0.0, 1.0);
+    if (flowLength < 0.0001 || reach < 0.05) {
+        gl_FragColor = sampleTexture(sourceLayer.image, screenUv);
+        return;
+    }
+    vec2 direction = flow / flowLength;
+    vec4 accumulated = vec4(0.0);
+    float weightTotal = 0.0;
+    for (int step = 0; step < 25; step++) {
+        float u = float(step) / 12.0 - 1.0;
+        float weight = exp(-u * u * falloff);
+        vec2 at = screenUv + direction * (u * reach * 0.5) * texel;
+        accumulated += sampleTexture(sourceLayer.image, at) * weight;
+        weightTotal += weight;
+    }
+    gl_FragColor = accumulated / max(weightTotal, 0.0001);
+}
+]]></program>
+</effectDefinition>

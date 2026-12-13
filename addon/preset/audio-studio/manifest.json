@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "audio-studio",
+  "name": "Audio Studio",
+  "version": "0.0.1",
+  "category": "audio",
+  "description": "Bundled addon: per-layer sound shaping for audio and video layers. Sound follows the layer speed, pitch can be kept or follow the speed, plus volume, semitone pitch shift, echo, and a low-pass filter per layer. Settings are stored in project addon metadata.",
+  "entry": "handler.cjs",
+  "engines": {
+    "motioncraft": ">=0.0.1 <1.0.0",
+    "api": "^1.0.0"
+  },
+  "permissions": [
+    "contributions",
+    "storage"
+  ],
+  "capabilities": [],
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "audio-studio-panel",
+      "slot": "editor/audio",
+      "priority": 20,
+      "label": "Audio Studio"
+    }
+  ]
+}

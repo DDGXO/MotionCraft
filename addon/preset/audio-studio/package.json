@@ -1,0 +1,10 @@
+{
+  "name": "@motioncraft/addon-audio-studio",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Bundled MotionCraft addon: per-layer audio shaping (speed-follow, pitch, volume, echo, low-pass).",
+  "scripts": {
+    "test": "node --test test/audio-studio.test.mjs"
+  }
+}

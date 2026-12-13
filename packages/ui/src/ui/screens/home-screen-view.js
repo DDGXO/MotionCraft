@@ -88,39 +88,226 @@ async function importProjectFile(file) {
   }
 }
 
-// Addon import buttons are rendered from the installed addon manifest;
-// nothing is hardcoded in the UI. Installing an addon shows its button,
-// removing it hides the button.
+// Addon UI is rendered from the installed addon manifests; nothing is
+// hardcoded. An addon only shows its capability buttons while it is
+// enabled: a fresh install first asks the user to approve the
+// permissions it declared, and no addon code runs before that.
+const ADDON_PERMISSION_LABELS = {
+  'import-file': 'Import files you pick into projects',
+  'export-file': 'Export projects to files',
+  'import-link': 'Fetch and import projects from links',
+  media: 'Serve its package media to the editor',
+  network: 'Reach the network from the server',
+  storage: 'Keep up to 1 MB of its own JSON storage',
+  contributions: 'Add menus, panels, tools, effects, or render passes',
+};
+
+async function addonAction(addon, action, body = {}) {
+  const startedAt = Date.now();
+  console.log(`[ADDON] ${action} ${addon.id} requested`);
+  const response = await fetch(`/api/addons/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: addon.id, ...body }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+  console.log(
+    `[ADDON] ${action} ${addon.id} done: ${data.addon?.status || 'removed'} `
+    + `(${Date.now() - startedAt}ms)`,
+  );
+  return data;
+}
+
+function addonButton(label, title, onClick, variant = '') {
+  const button = document.createElement('button');
+  button.className = `mc-addon-action-btn ${variant}`.trim();
+  button.textContent = label;
+  button.title = title;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await onClick();
+    } catch (error) {
+      setImportStatus(`Addon action failed: ${error.message}`, 'error');
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function renderAddonApproval(addon, container) {
+  const card = document.createElement('div');
+  card.className = 'mc-addon-card mc-addon-approval';
+  card.dataset.addonId = addon.id;
+  const heading = document.createElement('div');
+  heading.className = 'mc-addon-card-title';
+  heading.textContent = `${addon.name} ${addon.version} asks for permission`;
+  const note = document.createElement('div');
+  note.className = 'mc-addon-card-note';
+  note.textContent = 'Nothing from this addon runs until you approve. '
+    + 'Uncheck anything you do not want to allow.';
+  card.append(heading, note);
+  const unapproved = (addon.permissions || [])
+    .filter((permission) => !(addon.approvedPermissions || [])
+      .includes(permission));
+  const checkboxes = unapproved.map((permission) => {
+    const row = document.createElement('label');
+    row.className = 'mc-addon-permission';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = true;
+    checkbox.value = permission;
+    const text = document.createElement('span');
+    text.textContent = ADDON_PERMISSION_LABELS[permission] || permission;
+    row.append(checkbox, text);
+    card.appendChild(row);
+    return checkbox;
+  });
+  const actions = document.createElement('div');
+  actions.className = 'mc-addon-card-actions';
+  actions.appendChild(addonButton(
+    'Approve and enable', `Approve permissions for ${addon.name}`,
+    async () => {
+      const approved = [
+        ...(addon.approvedPermissions || []),
+        ...checkboxes.filter((box) => box.checked).map((box) => box.value),
+      ];
+      const data = await addonAction(addon, 'approve',
+        { permissions: approved });
+      setImportStatus(
+        data.addon.status === 'enabled'
+          ? `Addon ${addon.name} enabled.`
+          : `Addon ${addon.name}: ${data.addon.statusReason || data.addon.status}`,
+        'info');
+      renderAddonImports();
+    }));
+  actions.appendChild(addonButton(
+    'Remove', `Remove addon ${addon.name}`, async () => {
+      await addonAction(addon, 'uninstall');
+      setImportStatus(`Addon ${addon.name} removed.`, 'info');
+      renderAddonImports();
+    }));
+  card.appendChild(actions);
+  container.appendChild(card);
+}
+
+function renderAddonManagementRow(addon, container) {
+  const card = document.createElement('article');
+  card.className = 'mc-addon-item';
+  card.dataset.addonId = addon.id;
+  card.dataset.status = addon.status;
+
+  const main = document.createElement('div');
+  main.className = 'mc-addon-item-main';
+  const head = document.createElement('div');
+  head.className = 'mc-addon-item-head';
+  const title = document.createElement('span');
+  title.className = 'mc-addon-item-name';
+  title.textContent = addon.name;
+  const version = document.createElement('span');
+  version.className = 'mc-addon-item-version';
+  version.textContent = addon.version || '';
+  const status = document.createElement('span');
+  status.className = 'mc-addon-item-status';
+  status.textContent = addon.status === 'enabled'
+    ? 'Enabled'
+    : addon.status.replace(/-/g, ' ');
+  head.append(title, version, status);
+  main.appendChild(head);
+
+  const description = addon.description || addon.statusReason;
+  if (description) {
+    const note = document.createElement('p');
+    note.className = 'mc-addon-item-desc';
+    note.textContent = description;
+    note.title = description;
+    main.appendChild(note);
+  }
+  if (addon.description && addon.statusReason) {
+    const reason = document.createElement('p');
+    reason.className = 'mc-addon-item-reason';
+    reason.textContent = addon.statusReason;
+    main.appendChild(reason);
+  }
+  card.appendChild(main);
+
+  const actions = document.createElement('div');
+  actions.className = 'mc-addon-item-actions';
+  if (addon.status === 'disabled') {
+    actions.appendChild(addonButton(
+      'Enable', `Enable addon ${addon.name}`, async () => {
+        await addonAction(addon, 'enable');
+        setImportStatus(`Addon ${addon.name} enabled.`, 'info');
+        renderAddonImports();
+      }, 'is-primary'));
+  }
+  if (addon.status === 'enabled') {
+    actions.appendChild(addonButton(
+      'Disable', `Disable addon ${addon.name}`, async () => {
+        await addonAction(addon, 'disable');
+        setImportStatus(`Addon ${addon.name} disabled.`, 'info');
+        renderAddonImports();
+      }));
+  }
+  actions.appendChild(addonButton(
+    'Remove', `Remove addon ${addon.name}`, async () => {
+      await addonAction(addon, 'uninstall');
+      setImportStatus(`Addon ${addon.name} removed.`, 'info');
+      renderAddonImports();
+    }, 'is-danger'));
+  card.appendChild(actions);
+  container.appendChild(card);
+}
+
 async function renderAddonImports() {
   const container = document.getElementById('mc-home-addon-imports');
   if (!container) return;
   container.innerHTML = '';
+  const actionTiles = document.getElementById('mc-home-addon-actions');
+  if (actionTiles) actionTiles.innerHTML = '';
   let addons = [];
   try {
     const response = await fetch('/api/addons');
     if (response.ok) addons = (await response.json()).addons || [];
   } catch { addons = []; }
+  console.log(
+    '[ADDON] home addons: '
+    + (addons.length
+      ? addons.map((addon) => `${addon.id}[${addon.status}]`).join(' ')
+      : 'none'),
+  );
   // The main project picker offers the native type plus whatever an
-  // installed import addon declares in its manifest.
+  // enabled import addon declares in its manifest.
   const projectPicker = document.getElementById('mc-home-import-file');
   if (projectPicker) {
-    const declared = addons.flatMap((addon) => (addon.capabilities || [])
-      .filter((capability) => capability.type === 'import-file' && capability.accept)
-      .map((capability) => capability.accept));
+    const declared = addons
+      .filter((addon) => !addon.status || addon.status === 'enabled')
+      .flatMap((addon) => (addon.capabilities || [])
+        .filter((capability) => capability.type === 'import-file' && capability.accept)
+        .map((capability) => capability.accept));
     const parts = ['.json,application/json', ...declared]
       .join(',').split(',').map((part) => part.trim()).filter(Boolean);
     projectPicker.accept = [...new Set(parts)].join(',');
   }
   for (const addon of addons) {
+    addon.status = addon.status || 'enabled';
+    if (addon.status === 'pending-approval') {
+      renderAddonApproval(addon, container);
+      continue;
+    }
+    renderAddonManagementRow(addon, container);
+    if (addon.status === 'enabled' && addon.requiresApproval) {
+      renderAddonApproval(addon, container);
+    }
+    if (addon.status !== 'enabled') continue;
     for (const capability of addon.capabilities || []) {
       if (capability.type === 'import-file') {
-        const row = document.createElement('div');
-        row.className = 'mc-import-input-wrap mc-addon-import-wrap';
-        row.dataset.addonId = addon.id;
         const label = document.createElement('label');
-        label.className = 'mc-import-file-btn mc-addon-import-file-btn';
+        label.className = 'mc-home-file-btn mc-addon-import-file-btn';
+        label.dataset.addonId = addon.id;
+        label.title = capability.label || addon.name;
         label.textContent = capability.buttonLabel;
-        label.title = capability.label;
         const picker = document.createElement('input');
         picker.type = 'file';
         picker.className = 'mc-addon-import-file';
@@ -131,32 +318,12 @@ async function renderAddonImports() {
           event.target.value = '';
         });
         label.appendChild(picker);
-        const removeButton = document.createElement('button');
-        removeButton.className = 'mc-addon-remove-btn';
-        removeButton.textContent = 'Remove';
-        removeButton.title = `Remove addon ${addon.name}`;
-        removeButton.addEventListener('click', async () => {
-          try {
-            const response = await fetch('/api/addons/uninstall', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: addon.id }),
-            });
-            const data = await response.json().catch(() => null);
-            if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-            setImportStatus(`Addon ${addon.name} removed.`, 'info');
-            renderAddonImports();
-          } catch (error) {
-            setImportStatus(`Failed to remove addon: ${error.message}`, 'error');
-          }
-        });
-        row.append(label, removeButton);
-        container.appendChild(row);
+        (actionTiles || container).appendChild(label);
         continue;
       }
       if (capability.type !== 'import-link') continue;
       const row = document.createElement('div');
-      row.className = 'mc-import-input-wrap mc-addon-import-wrap';
+      row.className = 'mc-import-input-wrap mc-addon-link-row';
       row.dataset.addonId = addon.id;
       const input = document.createElement('input');
       input.type = 'url';
@@ -173,26 +340,7 @@ async function renderAddonImports() {
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') importFromHome(input.value.trim(), addon.id);
       });
-      const removeButton = document.createElement('button');
-      removeButton.className = 'mc-addon-remove-btn';
-      removeButton.textContent = 'Remove';
-      removeButton.title = `Remove addon ${addon.name}`;
-      removeButton.addEventListener('click', async () => {
-        try {
-          const response = await fetch('/api/addons/uninstall', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: addon.id }),
-          });
-          const data = await response.json().catch(() => null);
-          if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-          setImportStatus(`Addon ${addon.name} removed.`, 'info');
-          renderAddonImports();
-        } catch (error) {
-          setImportStatus(`Failed to remove addon: ${error.message}`, 'error');
-        }
-      });
-      row.append(input, button, removeButton);
+      row.append(input, button);
       container.appendChild(row);
     }
   }
@@ -205,7 +353,11 @@ async function installAddonFile(file) {
     const response = await fetch('/api/addons/install', { method: 'POST', body: file });
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-    setImportStatus(`Addon ${data.addon.name} installed.`, 'info');
+    setImportStatus(
+      data.addon.status === 'pending-approval'
+        ? `Addon ${data.addon.name} installed. Approve its permissions below to enable it.`
+        : `Addon ${data.addon.name} installed.`,
+      'info');
     renderAddonImports();
   } catch (error) {
     setImportStatus(`Failed to install addon: ${error.message}`, 'error');
@@ -228,20 +380,28 @@ export function setupHomeScreen() {
       <button id="mc-home-new-btn" class="mc-home-new-btn">+ New project</button>
     </header>
     <div class="mc-home-import-bar" id="mc-home-import-bar">
-      <div class="mc-import-input-wrap">
-        <input type="url" id="mc-home-motioncraft-link" class="mc-import-input" placeholder="Paste a project link, /project/<id>, or Drive" autocapitalize="off" spellcheck="false">
-        <button id="mc-home-btn-import-link" class="mc-import-btn">Open</button>
-      </div>
-      <div id="mc-home-addon-imports"></div>
-      <div class="mc-import-actions">
-        <label class="mc-import-file-btn">Choose project file
-          <input type="file" id="mc-home-import-file" accept=".json,.mcproject,.mctemplate,application/json" hidden>
-        </label>
-        <label class="mc-import-file-btn">Install addon (.zip)
-          <input type="file" id="mc-home-install-addon" accept=".zip,application/zip" hidden>
-        </label>
-      </div>
-      <div id="mc-home-import-status" class="mc-import-status" style="display:none;"></div>
+      <section class="mc-home-open" aria-label="Open a project">
+        <div class="mc-import-input-wrap">
+          <input type="url" id="mc-home-motioncraft-link" class="mc-import-input" placeholder="Paste a project link, /project/<id>, or Drive" autocapitalize="off" spellcheck="false">
+          <button id="mc-home-btn-import-link" class="mc-import-btn">Open</button>
+        </div>
+        <div class="mc-home-file-actions">
+          <label class="mc-home-file-btn" title="MotionCraft project or template">Choose project file
+            <input type="file" id="mc-home-import-file" accept=".json,.mcproject,.mctemplate,application/json" hidden>
+          </label>
+          <div id="mc-home-addon-actions" class="mc-home-file-actions-addon"></div>
+        </div>
+        <div id="mc-home-import-status" class="mc-import-status" style="display:none;"></div>
+      </section>
+      <section class="mc-home-addons" aria-label="Addons">
+        <div class="mc-home-addons-head">
+          <h2>Addons</h2>
+          <label class="mc-addon-install-btn">Install addon (.zip)
+            <input type="file" id="mc-home-install-addon" accept=".zip,application/zip" hidden>
+          </label>
+        </div>
+        <div id="mc-home-addon-imports"></div>
+      </section>
     </div>
     <main class="mc-home-content" id="mc-home-content">
       <div id="mc-home-project-list" class="mc-project-grid"></div>

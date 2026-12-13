@@ -1,4 +1,10 @@
 import { probeAudioEncoderProfile } from '../../effects/webgl/engine/webgl-engine.js';
+import { audioClipForRange } from './export-range.js';
+import { normalizeAudioStudioSettings } from '../scene/audio-studio.js';
+import {
+  createPitchShifterNode,
+  ensurePitchShifterWorklet,
+} from '../audio-studio/runtime-audio-studio.js';
 
 export function initRuntimeExportAudioMix(ctx, decode) {
   const {
@@ -87,32 +93,67 @@ export function initRuntimeExportAudioMix(ctx, decode) {
         continue;
       }
 
+      const studio = track.studio
+        ? normalizeAudioStudioSettings(track.studio) : null;
+      const layerSpeed = studio && !studio.followSpeed
+        ? 1 : (track.speed || 1);
       const playbackRate = clampPlaybackRate(
-        (track.speed || 1) * (track.rate != null ? track.rate : rate),
+        layerSpeed * (track.rate != null ? track.rate : rate),
       );
       const layerStartMs = Number.isFinite(track.layerStartMs) ? track.layerStartMs : startMs;
       const layerEndMs = Number.isFinite(track.layerEndMs) ? track.layerEndMs : endMs;
       const trackOffsetMs = Number(track.offsetMs != null ? track.offsetMs : offsetMs) || 0;
-      const sourceInMs = Math.max(0, Number(track.inTimeMs) || 0);
-      const audibleStartMs = Math.max(startMs, layerStartMs);
-      const audibleEndMs = Math.min(endMs, layerEndMs);
-      if (audibleEndMs <= audibleStartMs) continue;
+      const clip = audioClipForRange({
+        rangeStartMs: startMs,
+        rangeEndMs: endMs,
+        layerStartMs,
+        layerEndMs,
+        offsetMs: trackOffsetMs,
+        inTimeMs: track.inTimeMs,
+        playbackRate,
+      });
+      if (!clip) continue;
+      const { audibleEndMs, scheduleStartMs, sourceStartMs } = clip;
 
-      let scheduleStartMs = audibleStartMs;
-      let sourceStartMs = sourceInMs + (scheduleStartMs - trackOffsetMs - layerStartMs) * playbackRate;
-      if (sourceStartMs < 0) {
-        scheduleStartMs += -sourceStartMs / playbackRate;
-        sourceStartMs = 0;
-      }
-      if (scheduleStartMs >= audibleEndMs) continue;
-
-      const startOffsetSeconds = (scheduleStartMs - startMs) / 1000;
+      const startOffsetSeconds = clip.startOffsetMs / 1000;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = playbackRate;
       const gainNode = context.createGain();
-      source.connect(gainNode);
       gainNode.connect(context.destination);
+      if (studio) {
+        // Same chain as preview: pitch shifter -> low-pass -> dry
+        // plus echo (feedback delay) -> gain.
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = studio.lowPassHz;
+        filter.Q.value = 0.707;
+        const dry = context.createGain();
+        filter.connect(dry);
+        dry.connect(gainNode);
+        const delay = context.createDelay(2);
+        delay.delayTime.value = studio.echoTimeMs / 1000;
+        const feedback = context.createGain();
+        feedback.gain.value = studio.echoMix > 0 ? studio.echoFeedback : 0;
+        const wet = context.createGain();
+        wet.gain.value = studio.echoMix;
+        filter.connect(delay);
+        delay.connect(feedback);
+        feedback.connect(delay);
+        delay.connect(wet);
+        wet.connect(gainNode);
+        let head = filter;
+        if (studio.pitchSemitones !== 0
+            && await ensurePitchShifterWorklet(context)) {
+          const shifter = createPitchShifterNode(
+            context, studio.pitchSemitones);
+          shifter.connect(filter);
+          head = shifter;
+        }
+        source.connect(head);
+      } else {
+        source.connect(gainNode);
+      }
 
       const gainPoints = Array.isArray(track.gainPoints) && track.gainPoints.length
         ? track.gainPoints
@@ -122,7 +163,7 @@ export function initRuntimeExportAudioMix(ctx, decode) {
       for (let step = 0; step <= gainStepCount; step += 1) {
         const atMs = scheduleStartMs + (audibleEndMs - scheduleStartMs) * (step / gainStepCount);
         const position = Math.min(1, Math.max(0, (atMs - layerStartMs) / layerDurationMs));
-        const gain = Math.max(0, Math.min(1, gainAtPosition(gainPoints, position)));
+        const gain = Math.max(0, Math.min(2, gainAtPosition(gainPoints, position) * (studio ? studio.volume : 1)));
         gainNode.gain.setValueAtTime(gain, startOffsetSeconds + (atMs - scheduleStartMs) / 1000);
       }
 
@@ -137,15 +178,27 @@ export function initRuntimeExportAudioMix(ctx, decode) {
       onProgress({
         phase: 'audio',
         stage: 'info',
-        message: `track ${String(track.url).slice(-40)}: ${buffer.duration.toFixed(2)}s, ${buffer.numberOfChannels}ch, layer ${(layerStartMs / 1000).toFixed(1)}-${(layerEndMs / 1000).toFixed(1)}s, start source ${(sourceStartMs / 1000).toFixed(2)}s, speed ${playbackRate}, gain@start ${gainAtPosition(gainPoints, startPosition).toFixed(2)}`,
+        message: `track ${String(track.url).slice(-40)}: ${buffer.duration.toFixed(2)}s, ${buffer.numberOfChannels}ch, layer ${(layerStartMs / 1000).toFixed(1)}-${(layerEndMs / 1000).toFixed(1)}s, start source ${(sourceStartMs / 1000).toFixed(2)}s, speed ${playbackRate}, gain@start ${gainAtPosition(gainPoints, startPosition).toFixed(2)}`
+          + (studio
+            ? `, studio volume ${studio.volume.toFixed(2)} pitch ${studio.pitchSemitones}st echo ${studio.echoMix.toFixed(2)} lowPass ${Math.round(studio.lowPassHz)}Hz`
+            : ''),
       });
     }
 
+    if (!scheduledTracks && skippedReasons.length) {
+      throw new Error(`no audio available to mix: ${skippedReasons[0]}`);
+    }
     if (!scheduledTracks) {
-      const detail = skippedReasons.length
-        ? `: ${skippedReasons[0]}`
-        : ' (all tracks are outside the export range)';
-      throw new Error(`no audio available to mix${detail}`);
+      // Every track decoded but none is audible inside the export
+      // range (partial render before/after the audio layer). The
+      // correct output is silence for exactly the range duration,
+      // synced to the first frame, not a failed export.
+      onProgress({
+        phase: 'audio',
+        stage: 'info',
+        message: `no audio track inside export range ${Math.round(startMs)}ms-${Math.round(endMs)}ms `
+          + `(${Math.round(endMs - startMs)}ms): exporting silent audio track`,
+      });
     }
 
     onProgress({

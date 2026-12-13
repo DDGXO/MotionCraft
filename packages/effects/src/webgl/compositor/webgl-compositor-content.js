@@ -103,6 +103,18 @@ export const compositorContentMethods = {
       }
       return;
     }
+    // Light layers only feed the 3D pass; like null/camera they are
+    // editor guides in preview and invisible in exported frames.
+    if (layer.tag === 'light') {
+      if (this.mediaMode !== 'export') drawLightGuide(ctx, layer);
+      return;
+    }
+    // The 2D fallback path (forced 2D sub-scene) cannot draw meshes;
+    // show a marker in preview instead of a filled rectangle.
+    if (layer.tag === 'object3d') {
+      if (this.mediaMode !== 'export') drawObject3dGuide(ctx, layer);
+      return;
+    }
 
     if (layer.fillKind !== 'none') {
       ctx.fillStyle = layer.fillKind === 'gradient' && layer.gradient
@@ -611,6 +623,54 @@ function drawCameraGuide(ctx, layer) {
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(layer.label || 'Camera', 0, halfHeight + 15);
+  ctx.restore();
+}
+
+function drawLightGuide(ctx, layer) {
+  ctx.save();
+  ctx.strokeStyle = '#ffd75e';
+  ctx.fillStyle = 'rgba(255, 215, 94, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  for (let index = 0; index < 8; index += 1) {
+    const angle = index * Math.PI / 4;
+    ctx.moveTo(Math.cos(angle) * 18, Math.sin(angle) * 18);
+    ctx.lineTo(Math.cos(angle) * 26, Math.sin(angle) * 26);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#ffd75e';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(layer.label || 'Light', 0, 42);
+  ctx.restore();
+}
+
+function drawObject3dGuide(ctx, layer) {
+  ctx.save();
+  ctx.strokeStyle = '#7ee2a8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.lineTo(24, -12);
+  ctx.lineTo(24, 14);
+  ctx.lineTo(0, 28);
+  ctx.lineTo(-24, 14);
+  ctx.lineTo(-24, -12);
+  ctx.closePath();
+  ctx.moveTo(-24, -12);
+  ctx.lineTo(0, 2);
+  ctx.lineTo(24, -12);
+  ctx.moveTo(0, 2);
+  ctx.lineTo(0, 28);
+  ctx.stroke();
+  ctx.fillStyle = '#7ee2a8';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(layer.label || '3D', 0, 44);
   ctx.restore();
 }
 

@@ -24,8 +24,9 @@ async function installedAddons(force = false) {
         console.log(
           '[ADDON] installed addons from /api/addons: '
           + (addons.length
-            ? addons.map((addon) => `${addon.id}[${(addon.capabilities || [])
-              .map((capability) => capability.type).join(',')}]`).join(' ')
+            ? addons.map((addon) => `${addon.id}[${addon.status || 'enabled'}:`
+              + `${(addon.capabilities || [])
+                .map((capability) => capability.type).join(',')}]`).join(' ')
             : 'none'),
         );
         return addons;
@@ -42,8 +43,11 @@ async function installedAddons(force = false) {
 // the cached list may predate the capability being looked for. When
 // the cached list has no match, refetch once before giving up.
 async function findAddonByCapability(type) {
-  const matches = (addons) => addons.find((addon) => (addon.capabilities || [])
-    .some((capability) => capability.type === type)) || null;
+  // Only an enabled addon may run: installed-but-unapproved, disabled,
+  // incompatible, and integrity-failed addons are never picked.
+  const matches = (addons) => addons.find((addon) => (!addon.status || addon.status === 'enabled')
+    && (addon.capabilities || [])
+      .some((capability) => capability.type === type)) || null;
   const cached = matches(await installedAddons());
   if (cached) return cached;
   console.log(`[ADDON] no ${type} addon in cached list, refetching /api/addons`);
@@ -65,9 +69,11 @@ export async function findImportFileAddon() {
 export const NATIVE_PROJECT_ACCEPT = '.json,application/json';
 
 function importFileAcceptLists(addons) {
-  return addons.flatMap((addon) => (addon.capabilities || [])
-    .filter((capability) => capability.type === 'import-file' && capability.accept)
-    .map((capability) => capability.accept));
+  return addons
+    .filter((addon) => (!addon.status || addon.status === 'enabled'))
+    .flatMap((addon) => (addon.capabilities || [])
+      .filter((capability) => capability.type === 'import-file' && capability.accept)
+      .map((capability) => capability.accept));
 }
 
 export async function projectFileAccept() {
@@ -245,4 +251,30 @@ export async function exportNativeProjectXml(project, filename = '') {
     stats: payload.stats || {},
     warnings: payload.warnings || [],
   };
+}
+
+// Contributions registered by enabled addons, highest priority first.
+// Editor surfaces (menus, panels, tools, effect providers, render
+// passes) query their slot here instead of hardcoding addon entries;
+// a contribution disappears on its own when the addon is disabled.
+export async function fetchAddonContributions(kind = '', slot = '') {
+  const startedAt = Date.now();
+  const params = new URLSearchParams();
+  if (kind) params.set('kind', kind);
+  if (slot) params.set('slot', slot);
+  try {
+    const response = await fetch(
+      `/api/addons/contributions?${params.toString()}`,
+      { cache: 'no-store' });
+    const payload = response.ok ? await response.json() : null;
+    const contributions = payload?.contributions || [];
+    console.log(
+      `[ADDON] contributions kind=${kind || 'any'} slot=${slot || 'any'}: `
+      + `${contributions.length} (${Date.now() - startedAt}ms)`,
+    );
+    return contributions;
+  } catch (error) {
+    console.log(`[ADDON] contributions fetch failed: ${error.message}`);
+    return [];
+  }
 }

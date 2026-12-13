@@ -16,6 +16,9 @@ export function initRuntimeLayersMenu(ctx) {
   const addAudioFileLayer = (...args) => ctx.addAudioFileLayer(...args);
   const addCameraLayer = (...args) => ctx.addCameraLayer(...args);
   const addNullLayer = (...args) => ctx.addNullLayer(...args);
+  const addObject3dLayer = (...args) => ctx.addObject3dLayer(...args);
+  const addLightLayer = (...args) => ctx.addLightLayer(...args);
+  const addModelFileLayer = (...args) => ctx.addModelFileLayer(...args);
   const addGroupLayer = (...args) => ctx.addGroupLayer(...args);
   const addElementFileLayer = (...args) => ctx.addElementFileLayer(...args);
 
@@ -285,6 +288,12 @@ export function initRuntimeLayersMenu(ctx) {
       ['Audio / Music', () => openFilePicker('audio', 'audio/*', (file) => addAudioFileLayer(file))],
       ['Camera', () => addCameraLayer()],
       ['Null Object', () => addNullLayer()],
+      ['3D Box (experimental)', () => addObject3dLayer('box')],
+      ['3D Sphere (experimental)', () => addObject3dLayer('sphere')],
+      ['3D Plane (experimental)', () => addObject3dLayer('plane')],
+      ['3D Model GLB (experimental)', () => openFilePicker('model3d', '.glb,model/gltf-binary', (file) => addModelFileLayer(file))],
+      ['Light (experimental)', () => addLightLayer('point')],
+      ['Directional Light (experimental)', () => addLightLayer('directional')],
       ['Empty Group', () => addGroupLayer()],
       ['Composition / Project', async () => openFilePicker('elem', await projectFileAccept().catch(() => '.json,application/json'), (file) => addElementFileLayer(file))],
     ];

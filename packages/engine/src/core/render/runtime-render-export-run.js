@@ -2,6 +2,12 @@ import { sharedRuntimeState } from '../state/runtime-shared.js';
 import { probeExportCapabilities } from '../../effects/webgl/engine/webgl-engine.js';
 import { ffmpegAssetsAvailable } from '../../io/ffmpeg/ffmpeg-export.js';
 import { createExportProgressHandler } from './runtime-render-export-progress.js';
+import {
+  resolveExportRangeMs,
+  exportFrameCount,
+  rangeFileSuffix,
+  formatRangeLabel,
+} from '../export/export-range.js';
 
 export function initRuntimeRenderExportRun(ctx) {
   const runtime = sharedRuntimeState;
@@ -219,16 +225,26 @@ export function initRuntimeRenderExportRun(ctx) {
     const actualWidth = runtime.renderEngine.workWidth;
     const actualHeight = runtime.renderEngine.workHeight;
     const bitrate = Math.min(80000000, Math.round(actualWidth * actualHeight * fps * bitrateFactor));
-    const durationSec = (runtime.activeScene.durationMs || 0) / 1000;
-    const startSec = Math.max(0, Number(document.getElementById('expStartSec')?.value) || 0);
+    const startInputSec = Math.max(0, Number(document.getElementById('expStartSec')?.value) || 0);
     const endInputSec = Number(document.getElementById('expEndSec')?.value);
-    const endSec = endInputSec >= durationSec - 0.05 ? durationSec : endInputSec;
-    const startMs = Math.min(runtime.activeScene.durationMs, startSec * 1000);
-    const endMs = endSec <= 0
-      ? runtime.activeScene.durationMs
-      : Math.min(runtime.activeScene.durationMs, Math.max(startMs + 100, endSec * 1000));
-    const rangeMs = Math.max(100, endMs - startMs);
-    const totalFrames = Math.max(1, Math.round(rangeMs / (1000 / fps)));
+    const range = resolveExportRangeMs({
+      startMs: startInputSec * 1000,
+      endMs: endInputSec > 0 ? endInputSec * 1000 : null,
+      durationMs: runtime.activeScene.durationMs || 0,
+    });
+    const { startMs, endMs, rangeMs } = range;
+    const totalFrames = exportFrameCount(rangeMs, fps);
+    runtime.appendLogMessage(
+      `[EXPORT] Range ${formatRangeLabel(range)}: ${Math.round(startMs)}ms-${Math.round(endMs)}ms `
+      + `of ${Math.round(range.durationMs)}ms (${Math.round(rangeMs)}ms, ${totalFrames} frames `
+      + `@ ${fps}fps, first frame at ${Math.round(startMs)}ms)`,
+    );
+    if (includeAudio) {
+      runtime.appendLogMessage(
+        `[EXPORT][AUDIO] Audio trimmed to range ${Math.round(startMs)}ms-${Math.round(endMs)}ms `
+        + `(${Math.round(rangeMs)}ms), synced to first frame at ${Math.round(startMs)}ms`,
+      );
+    }
     const frameTimes = [];
     runtime.exportBarEl.value = 0;
     runtime.exportBarEl.max = totalFrames;
@@ -264,6 +280,7 @@ export function initRuntimeRenderExportRun(ctx) {
         renderFrame: (timeMs) => runtime.renderEngine.renderAt(Math.min(timeMs, runtime.activeScene.durationMs)),
         startMs,
         endMs,
+        range,
         fps,
         bitrate,
         codec,
@@ -306,7 +323,10 @@ export function initRuntimeRenderExportRun(ctx) {
       // the actual container, not always claim MP4.
       const extension = result.blob && /webm/i.test(result.blob.type || '')
         ? 'webm' : 'mp4';
-      const filename = `${(runtime.activeScene.title || 'preset').replace(/[^\w.-]+/g, '_')}-${actualHeight}p${fps}fps.${extension}`;
+      const filename = `${(runtime.activeScene.title || 'preset').replace(/[^\w.-]+/g, '_')}-${actualHeight}p${fps}fps${rangeFileSuffix(range)}.${extension}`;
+      runtime.appendLogMessage(
+        `[EXPORT] File ${filename}: range ${formatRangeLabel(range)} (${Math.round(rangeMs)}ms)`,
+      );
 
       if (runtime.exportCancelRequested || result.status === 'cancelled' || result.cancelled) {
         runtime.exportStateText = 'cancelled';
@@ -317,7 +337,7 @@ export function initRuntimeRenderExportRun(ctx) {
         if (result.status !== 'success' || !result.blob) {
           throw new Error(`Export did not complete correctly (status: ${result.status || 'unknown'}).`);
         }
-        presentExportResult(result, filename, elapsedMs, frameTimes, actualWidth, actualHeight);
+        presentExportResult(result, filename, elapsedMs, frameTimes, actualWidth, actualHeight, range);
       }
     } catch (error) {
       runtime.exportStateText = runtime.exportCancelRequested ? 'cancelled' : 'failed';

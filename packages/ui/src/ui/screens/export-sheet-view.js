@@ -1,4 +1,14 @@
-import { videoChoice, refreshEstimates, syncVideoControls, showSheetPage } from './export-sheet-state.js';
+import {
+  videoChoice,
+  refreshRangeControls,
+  syncVideoControls,
+  showSheetPage,
+  setRangeSeconds,
+  selectedLayerRangeSeconds,
+  playheadSeconds,
+  currentRange,
+  logExportStep,
+} from './export-sheet-state.js';
 import { dispatchExport } from './export-actions.js';
 
 function buildExportSheet() {
@@ -51,7 +61,6 @@ function buildExportSheet() {
                 <option value="24">24 fps</option>
               </select>
             </div>
-          </div>
           </div>
           <div class="mc-export-item" data-type="sequence">
             <div class="mc-export-radio"></div>
@@ -143,6 +152,28 @@ function buildExportSheet() {
           <input type="range" id="mc-settings-quality-slider" class="mc-export-slider" min="0.1" max="2.0" step="0.05" value="0.5">
         </div>
       </div>
+      <div id="mc-export-range" class="mc-export-range">
+        <div class="mc-range-header">
+          <span>Export range</span>
+          <span id="mc-range-summary" class="mc-range-summary">Full timeline</span>
+        </div>
+        <div class="mc-range-inputs">
+          <label class="mc-range-field">
+            <span>Start (s)</span>
+            <input id="mc-range-start" type="number" min="0" step="0.1" value="0" inputmode="decimal">
+          </label>
+          <label class="mc-range-field">
+            <span>End (s)</span>
+            <input id="mc-range-end" type="number" min="0" step="0.1" value="0" inputmode="decimal">
+          </label>
+        </div>
+        <div class="mc-range-quick">
+          <button type="button" id="mc-range-full" class="mc-range-quick-btn">Full</button>
+          <button type="button" id="mc-range-layer" class="mc-range-quick-btn">Selected layer</button>
+          <button type="button" id="mc-range-playhead" class="mc-range-quick-btn">From playhead</button>
+        </div>
+        <div id="mc-range-error" class="mc-range-error" hidden></div>
+      </div>
       <button id="mc-btn-do-export" class="mc-btn-apply">EXPORT</button>
     </div>`;
   document.body.appendChild(sheet);
@@ -162,6 +193,7 @@ function buildExportSheet() {
       item.classList.add('active');
       const quickOptions = sheet.querySelector('#mc-video-quick-options');
       if (quickOptions) quickOptions.style.display = item.dataset.type === 'video' ? 'flex' : 'none';
+      refreshRangeControls(sheet);
     });
   });
   sheet.querySelector('#mc-quick-res').addEventListener('change', (event) => {
@@ -190,10 +222,42 @@ function buildExportSheet() {
   });
   sheet.querySelector('#mc-settings-quality-slider').addEventListener('input', (event) => {
     videoChoice.quality = Number.parseFloat(event.target.value) || 0.5;
-    refreshEstimates(sheet);
+    refreshRangeControls(sheet);
+  });
+  sheet.querySelector('#mc-range-start').addEventListener('input', (event) => {
+    videoChoice.rangeStartSec = event.target.value === '' ? NaN : Number(event.target.value);
+    refreshRangeControls(sheet);
+  });
+  sheet.querySelector('#mc-range-end').addEventListener('input', (event) => {
+    videoChoice.rangeEndSec = event.target.value === '' ? NaN : Number(event.target.value);
+    refreshRangeControls(sheet);
+  });
+  sheet.querySelector('#mc-range-full').addEventListener('click', () => {
+    setRangeSeconds(0, null);
+    refreshRangeControls(sheet, { syncInputs: true });
+    const range = currentRange();
+    logExportStep(`range preset full: 0s-${range.durationSec}s (${range.rangeMs}ms)`);
+  });
+  sheet.querySelector('#mc-range-layer').addEventListener('click', () => {
+    const layerRange = selectedLayerRangeSeconds();
+    if (!layerRange) return;
+    setRangeSeconds(layerRange.startSec, layerRange.endSec);
+    refreshRangeControls(sheet, { syncInputs: true });
+    const range = currentRange();
+    logExportStep(
+      `range preset selected layer (${layerRange.layerCount} layer): `
+      + `${layerRange.startSec}s-${layerRange.endSec}s (${range.rangeMs}ms)`,
+    );
+  });
+  sheet.querySelector('#mc-range-playhead').addEventListener('click', () => {
+    const startSec = playheadSeconds();
+    setRangeSeconds(startSec, null);
+    refreshRangeControls(sheet, { syncInputs: true });
+    const range = currentRange();
+    logExportStep(`range preset from playhead: ${startSec}s-${range.durationSec}s (${range.rangeMs}ms)`);
   });
   sheet.querySelector('#mc-btn-do-export').addEventListener('click', () => dispatchExport(sheet));
-  refreshEstimates(sheet);
+  refreshRangeControls(sheet, { syncInputs: true });
   return sheet;
 }
 
@@ -210,5 +274,6 @@ function refreshStorageQuota(sheet) {
 export function openExportSheet() {
   const sheet = document.getElementById('mc-export-backdrop') || buildExportSheet();
   sheet.classList.add('open');
+  refreshRangeControls(sheet, { syncInputs: true });
   refreshStorageQuota(sheet);
 }

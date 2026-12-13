@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.spiral-repeat" title="Spiral Repeat" summary="Repeats the layer along an opening spiral, each copy farther out, smaller, more turned, and fainter than the last." family="copies" keywords="repeat,spiral" allowsOverdraw="true" maximumOverdraw="20">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <numeric key="quantity" value="14" minimum="1" maximum="64" increment="1" label="Quantity" />
+        <numeric key="turns" value="1.5" minimum="0" maximum="6" increment="0.05" label="Turns" />
+        <numeric key="innerRadius" value="30" minimum="0" maximum="2000" increment="1" label="Inner Radius" />
+        <numeric key="outerRadius" value="340" minimum="0" maximum="3000" increment="1" label="Outer Radius" />
+        <numeric key="startAngle" value="0" minimum="-3600" maximum="3600" increment="1" label="Start Angle" valueKind="degrees" />
+        <numeric key="endScale" value="0.35" minimum="0.01" maximum="3" increment="0.01" label="End Scale" />
+        <numeric key="copyTurn" value="180" minimum="-3600" maximum="3600" increment="1" label="Copy Turn" valueKind="degrees" />
+        <numeric key="endOpacity" value="0.25" minimum="0" maximum="1" increment="0.01" label="End Opacity" valueKind="percentage" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+// Spiral repeat written for MotionCraft: copies walk an Archimedean
+// spiral from the inner radius to the outer one, shrinking, turning,
+// and fading along the way. The first copy stays on top.
+vec2 fragmentPoint() {
+    vec2 local = (layerUv - 0.5) * layerSizePixels;
+    return vec2(local.x, -local.y);
+}
+vec4 fetchCopy(vec2 point, vec2 centre, float angleDeg, float scaleFactor) {
+    if (scaleFactor <= 0.0001) return vec4(0.0);
+    float radians = -angleDeg * 0.0174532925;
+    float c = cos(radians);
+    float s = sin(radians);
+    mat2 inverseTurn = mat2(c, s, -s, c);
+    vec2 local = inverseTurn * (point - centre) / scaleFactor;
+    if (any(greaterThan(abs(local), layerSizePixels))) return vec4(0.0);
+    vec2 uv = vec2(0.5) + vec2(local.x, -local.y)
+        / max(layerSizePixels, vec2(1.0));
+    return sampleTexture(sourceLayer.image,
+        (vec4(uv, 0.0, 1.0) * layerToScreenMatrix).xy);
+}
+void main() {
+    vec2 point = fragmentPoint();
+    float unit = screenSizePixels.y / max(sceneSizePixels.y, 1.0);
+    float total = clamp(floor(quantity), 1.0, 64.0);
+    vec4 result = vec4(0.0);
+    for (int step = 0; step < 64; step++) {
+        float index = float(step);
+        if (index >= total) break;
+        float u = total <= 1.0 ? 0.0 : index / (total - 1.0);
+        float radius = mix(innerRadius, outerRadius, pow(u, 0.9)) * unit;
+        float headingDeg = startAngle + turns * 360.0 * u;
+        float heading = headingDeg * 0.0174532925;
+        vec2 centre = vec2(cos(heading), sin(heading)) * radius;
+        float angle = headingDeg + copyTurn * u;
+        float scale = mix(1.0, endScale, u);
+        vec4 copy = fetchCopy(point, centre, angle, scale);
+        copy *= mix(1.0, endOpacity, u);
+        result = result + copy * (1.0 - result.a);
+    }
+    gl_FragColor = result;
+}
+]]></program>
+</effectDefinition>

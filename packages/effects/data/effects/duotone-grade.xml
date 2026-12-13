@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.duotone-grade" title="Duotone Grade" summary="Prints the picture in two inks, shadows in one colour and highlights in another, with a third tone through the middle." family="colour-lab" keywords="colour,duotone,print,grade">
+    <settings>
+        <media key="sourceLayer" sourceKind="layerContent" />
+        <color key="shadowColour" value="#14213D" label="Shadow Colour" />
+        <color key="midtoneColour" value="#E4572E" label="Midtone Colour" />
+        <color key="highlightColour" value="#F7E8C3" label="Highlight Colour" />
+        <numeric key="contrast" value="1.15" minimum="0" maximum="2.5" increment="0.01" label="Contrast" />
+        <numeric key="midpoint" value="0.5" minimum="0.05" maximum="0.95" increment="0.01" label="Midpoint" valueKind="percentage" />
+        <numeric key="mixAmount" value="1" minimum="0" maximum="1" increment="0.01" label="Mix Amount" valueKind="percentage" />
+    </settings>
+    <program programKind="fragment" precisionLevel="high"><![CDATA[
+// Duotone grade written for MotionCraft: brightness is reshaped by a
+// contrast curve around the midpoint, then read through three ink
+// stops so shadows, midtones, and highlights each get their own tone.
+void main() {
+    vec4 base = sampleTexture(sourceLayer.image, screenUv);
+    float alpha = base.a;
+    vec3 straight = alpha > 0.001 ? base.rgb / alpha : vec3(0.0);
+    float level = dot(straight, vec3(0.2126, 0.7152, 0.0722));
+    level = clamp((level - midpoint) * contrast + midpoint, 0.0, 1.0);
+    // Soft knee at both ends keeps flat blacks and whites from clipping
+    // into a hard poster edge.
+    level = level * level * (3.0 - 2.0 * level);
+    vec3 ink = level < midpoint
+        ? mix(shadowColour.rgb, midtoneColour.rgb, level / max(midpoint, 0.001))
+        : mix(midtoneColour.rgb, highlightColour.rgb,
+              (level - midpoint) / max(1.0 - midpoint, 0.001));
+    vec3 graded = ink * alpha;
+    gl_FragColor = vec4(mix(base.rgb, graded, mixAmount), alpha);
+}
+]]></program>
+</effectDefinition>

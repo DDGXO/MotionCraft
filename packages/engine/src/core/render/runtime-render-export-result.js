@@ -80,7 +80,7 @@ export function initRuntimeRenderExportResult(ctx) {
     runtime.exportStartEl.disabled = false;
   }
 
-  function presentExportResult(result, filename, elapsedMs, frameTimes, requestedWidth, requestedHeight) {
+  function presentExportResult(result, filename, elapsedMs, frameTimes, requestedWidth, requestedHeight, range = null) {
     runtime.exportResultUrl = URL.createObjectURL(result.blob);
 
     const downloadLink = document.createElement('a');
@@ -149,7 +149,10 @@ export function initRuntimeRenderExportResult(ctx) {
         fps: result.fps,
         bitrate: result.bitrate,
         codec: result.codec,
-        duration: (runtime.activeScene?.durationMs || 0) / 1000,
+        duration: range ? range.rangeMs / 1000 : (runtime.activeScene?.durationMs || 0) / 1000,
+        rangeStartMs: range ? range.startMs : 0,
+        rangeEndMs: range ? range.endMs : (runtime.activeScene?.durationMs || 0),
+        isPartial: range ? range.isPartial : false,
       };
       if (window.__MC_INTERNAL) window.__MC_INTERNAL.lastExport = detail;
       window.dispatchEvent(new CustomEvent('mc-export-complete', { detail }));

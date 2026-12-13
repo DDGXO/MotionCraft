@@ -202,6 +202,7 @@
             <button class="btn sm" id="tl-bm" title="Add/remove marker at current position (shortcut B)" type="button">&#9873; Marker</button>
             <button aria-label="Go to previous marker" class="btn sm icon" id="tl-bm-prev" title="Go to previous marker" type="button">&#8249;</button>
             <button aria-label="Go to next marker" class="btn sm icon" id="tl-bm-next" title="Go to next marker (B)" type="button">&#8250;</button>
+            <button class="btn sm" id="tl-bm-sets" title="Bookmark sets: save, restore, and merge named bookmark sets" type="button">Sets</button>
             <div class="tl-zoomctl">
               <button aria-label="Scroll to current position" class="btn sm icon" id="tl-here" title="Scroll timeline to current position" type="button">
                 <svg class="i sm"><use href="#i-expand"/></svg>

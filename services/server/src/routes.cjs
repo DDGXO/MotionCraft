@@ -15,6 +15,7 @@ const { sendJson, sendFile, readBody, readJson } = require("./helpers.cjs");
 const { projectFromLink } = require("./link.cjs");
 const {
   MAX_ZIP_BYTES, isLocalRequest, installAddon, listAddons, uninstallAddon,
+  approveAddon, enableAddon, disableAddon, unloadAddon, listContributions,
   importViaAddon, importFileViaAddon, exportFileViaAddon, mediaViaAddon,
 } = require("./addon.cjs");
 
@@ -155,7 +156,7 @@ async function handleRoute(req, res, pathname, query) {
   if (pathname === "/api/addons/install" && req.method === "POST") {
     if (!isLocalRequest(req)) return sendJson(res, 403, { error: "Addons can only be installed from this device" });
     try {
-      const addon = installAddon(await readBody(req, MAX_ZIP_BYTES));
+      const addon = await installAddon(await readBody(req, MAX_ZIP_BYTES));
       return sendJson(res, 200, { addon, addons: listAddons() });
     } catch (e) {
       return sendJson(res, 400, { error: e.message || "Failed to install addon" });
@@ -166,10 +167,41 @@ async function handleRoute(req, res, pathname, query) {
     if (!isLocalRequest(req)) return sendJson(res, 403, { error: "Addons can only be uninstalled from this device" });
     try {
       const body = await readJson(req, 64 * 1024);
-      uninstallAddon(body.id);
+      await uninstallAddon(body.id);
       return sendJson(res, 200, { addons: listAddons() });
     } catch (e) {
       return sendJson(res, 400, { error: e.message || "Failed to uninstall addon" });
+    }
+  }
+
+  // Permission approval and lifecycle transitions change what code may
+  // run, so they are local-only like install and uninstall.
+  const lifecycleRoutes = {
+    "/api/addons/approve": (body) => approveAddon(body.id, body.permissions),
+    "/api/addons/enable": (body) => enableAddon(body.id),
+    "/api/addons/disable": (body) => disableAddon(body.id),
+    "/api/addons/unload": (body) => unloadAddon(body.id),
+  };
+  if (lifecycleRoutes[pathname] && req.method === "POST") {
+    if (!isLocalRequest(req)) return sendJson(res, 403, { error: "Addons can only be managed from this device" });
+    try {
+      const body = await readJson(req, 64 * 1024);
+      const addon = await lifecycleRoutes[pathname](body);
+      return sendJson(res, 200, { addon, addons: listAddons() });
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message || "Addon action failed" });
+    }
+  }
+
+  if (pathname === "/api/addons/contributions" && req.method === "GET") {
+    try {
+      const contributions = await listContributions({
+        kind: query.get("kind") || undefined,
+        slot: query.get("slot") || undefined,
+      });
+      return sendJson(res, 200, { contributions });
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message || "Failed to list contributions" });
     }
   }
 

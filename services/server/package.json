@@ -5,6 +5,7 @@
   "license": "AGPL-3.0-only",
   "description": "MotionCraft server: application files, user projects, addons, catalogs, and sample media.",
   "scripts": {
-    "start": "node server.cjs"
+    "start": "node server.cjs",
+    "test": "node --test test/*.test.mjs"
   }
 }

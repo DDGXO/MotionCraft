@@ -11,6 +11,8 @@ import { initRuntimeProps } from '../layers/runtime-props.js';
 import { initRuntimeRetime } from '../controls/runtime-retime.js';
 import { initRuntimeFxKf } from '../effects/runtime-fx-kf.js';
 import { initRuntimeExport } from '../export/runtime-export.js';
+import { initRuntimeAudioEasing } from '../audio-easing/runtime-audio-easing.js';
+import { initRuntimeAudioStudio } from '../audio-studio/runtime-audio-studio.js';
 
 const bootSequence = [
   initRuntimeExport,
@@ -25,6 +27,12 @@ const bootSequence = [
   initRuntimeProps,
   initRuntimeRetime,
   initRuntimeFxKf,
+  // Audio easing addon panel: core-hosted until the addon system can
+  // contribute editor panels (see addon/preset/audio-easing).
+  initRuntimeAudioEasing,
+  // Audio Studio addon panel: core-hosted, shown only while the
+  // audio-studio panel contribution is registered (addon enabled).
+  initRuntimeAudioStudio,
 ];
 
 for (const bootModule of bootSequence) {

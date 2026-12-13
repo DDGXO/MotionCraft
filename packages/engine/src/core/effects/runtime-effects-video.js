@@ -1,5 +1,17 @@
 import { sharedRuntimeState as state } from '../state/runtime-shared.js';
-import { evaluateMediaTimeSec } from '../geometry/geometry.js';
+import {
+  evaluateMediaTimeSec,
+  layerSpeedMapping,
+  speedAtItemMs,
+} from '../geometry/geometry.js';
+import { audioStudioPlaybackRate } from '../scene/audio-studio.js';
+import {
+  applyAudioStudioChain,
+  audioStudioChainFor,
+  effectiveAudioStudioSettings,
+  ensureAudioStudioChain,
+  isAudioStudioEnabled,
+} from '../audio-studio/runtime-audio-studio.js';
 
 export function initRuntimeEffectsVideo(ctx) {
   const log = (message) => state.appendLogMessage(message);
@@ -126,7 +138,12 @@ export function initRuntimeEffectsVideo(ctx) {
     );
     for (const [, element] of state.mediaElementCache) {
       if (element && element.tagName === 'VIDEO') {
-        element.muted = !(audibleVideos.has(element) && soundOn);
+        // Elements routed through an Audio Studio chain are silenced
+        // by the chain gain in syncVideoPlayback, not by muted, so
+        // the chain stays the single volume authority.
+        element.muted = audioStudioChainFor(element)
+          ? false
+          : !(audibleVideos.has(element) && soundOn);
       }
     }
   }
@@ -158,14 +175,73 @@ export function initRuntimeEffectsVideo(ctx) {
     }
 
     for (const [video, playback] of playbackByVideo) {
-      const shouldMute = !playback.active || playback.volume <= 0;
-      if (video.muted !== shouldMute) video.muted = shouldMute;
-      if (Math.abs(video.volume - playback.volume) > 0.001) {
-        video.volume = playback.volume;
+      const driverLayer = playback.driver?.entry?.layer || null;
+      const settings = effectiveAudioStudioSettings(
+        state.activeScene, driverLayer?.id);
+      // Attach the studio chain while the addon is enabled. Once
+      // attached it stays (neutral while disabled) because a media
+      // element source can only be created once.
+      const chain = isAudioStudioEnabled() && playback.active
+        ? ensureAudioStudioChain(
+          video, driverLayer?.label || driverLayer?.id || 'video layer')
+        : audioStudioChainFor(video);
+      if (chain) {
+        if (video.muted) video.muted = false;
+        if (video.volume !== 1) video.volume = 1;
+        applyAudioStudioChain(chain, settings,
+          playback.active ? playback.volume : 0);
+        if (window.mcAudioContext
+            && window.mcAudioContext.state === 'suspended'
+            && state.isPlayingState) {
+          window.mcAudioContext.resume();
+        }
+      } else {
+        const shouldMute = !playback.active || playback.volume <= 0;
+        if (video.muted !== shouldMute) video.muted = shouldMute;
+        if (Math.abs(video.volume - playback.volume) > 0.001) {
+          video.volume = playback.volume;
+        }
       }
       if (!playback.active) {
-        if (video.volume !== 0) video.volume = 0;
+        if (!chain && video.volume !== 0) video.volume = 0;
         continue;
+      }
+      // Sound follows the layer speed: element rate is the layer
+      // speed at this playhead position (speed keyframe maps
+      // included) times the global audio rate, while the addon is
+      // enabled and the layer follows speed. Pitch either stays
+      // put or follows the rate, per layer.
+      const { entry: driverEntry, start: driverStart } = playback.driver;
+      const itemMs = Math.max(0, timeMs - driverStart);
+      const mapping = layerSpeedMapping(driverEntry.layer);
+      const layerSpeed = mapping
+        ? speedAtItemMs(mapping, itemMs)
+        : Number.isFinite(driverEntry.layer.speed)
+          && driverEntry.layer.speed > 0 ? driverEntry.layer.speed : 1;
+      const rate = isAudioStudioEnabled()
+        ? audioStudioPlaybackRate(layerSpeed, state.audioRate || 1, settings)
+        : Math.min(4, Math.max(0.0625, state.audioRate || 1));
+      if (Math.abs(video.playbackRate - rate) > 0.0001) {
+        video.playbackRate = rate;
+        // Speed maps change the rate every frame; log only steps
+        // a listener would notice, not every frame.
+        if (Math.abs((video._mcStudioLoggedRate || 0) - rate) > 0.05) {
+          video._mcStudioLoggedRate = rate;
+          log(`[AUDIO-STUDIO] "${driverEntry.layer.label || driverEntry.layer.id}" `
+            + `rate ${rate.toFixed(3)}x (layer speed ${layerSpeed.toFixed(3)}x, `
+            + `pitch ${settings.preservePitch ? 'kept' : 'follows'})`);
+        }
+      }
+      const keepPitch = isAudioStudioEnabled()
+        ? settings.preservePitch
+        : document.getElementById('pitchKeep')?.checked ?? true;
+      if (video.preservesPitch !== undefined
+          && video.preservesPitch !== keepPitch) {
+        video.preservesPitch = keepPitch;
+      }
+      if ('mozPreservesPitch' in video) video.mozPreservesPitch = keepPitch;
+      if ('webkitPreservesPitch' in video) {
+        video.webkitPreservesPitch = keepPitch;
       }
       if (video.readyState < 2 || !Number.isFinite(video.duration)) continue;
 

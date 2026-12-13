@@ -89,6 +89,53 @@ export function initRuntimePropsFields(ctx) {
     }
   }
 
+  function fill3dFields(panel, layer) {
+    const section = panel.querySelector('#mc-sec-3d');
+    if (!section) return;
+    const is3d = layer.tag === 'object3d' || layer.tag === 'light'
+      || layer.tag === 'camera';
+    section.style.display = is3d ? '' : 'none';
+    if (!is3d) return;
+    const transform = layer.transform || {};
+    const channelValue = (channel, fallback) => (
+      channel && Array.isArray(channel.value) && channel.value[0] !== undefined
+        ? Number(channel.value[0]) : fallback
+    );
+    const setValue = (selector, value) => {
+      const input = panel.querySelector(selector);
+      if (input) input.value = value;
+    };
+    const location = (transform.location && transform.location.value) || [0, 0, 0];
+    setValue('#mc-propZ', Math.round(Number(location[2]) || 0));
+    setValue('#mc-propRX', channelValue(transform.rotationX, 0).toFixed(1));
+    setValue('#mc-propRY', channelValue(transform.rotationY, 0).toFixed(1));
+    setValue('#mc-propSZ', (channelValue(transform.scaleZ, 1) * 100).toFixed(1));
+
+    const objectRow = panel.querySelector('#mc-prop3dObject');
+    const lightRow = panel.querySelector('#mc-prop3dLight');
+    if (objectRow) objectRow.style.display = layer.tag === 'object3d' ? '' : 'none';
+    if (lightRow) lightRow.style.display = layer.tag === 'light' ? '' : 'none';
+    if (layer.tag === 'object3d') {
+      const settings = layer.object3d || {};
+      const dimensions = settings.dimensions || [200, 200, 200];
+      setValue('#mc-propPrimitive', settings.primitive || 'box');
+      setValue('#mc-propDimX', Math.round(dimensions[0] || 200));
+      setValue('#mc-propDimY', Math.round(dimensions[1] || 200));
+      setValue('#mc-propDimZ', Math.round(dimensions[2] || 200));
+      setValue('#mc-propRough',
+        settings.roughness === undefined ? 0.55 : settings.roughness);
+      setValue('#mc-propMetal',
+        settings.metalness === undefined ? 0.05 : settings.metalness);
+    }
+    if (layer.tag === 'light') {
+      const settings = layer.light || {};
+      setValue('#mc-propLightKind', settings.kind || 'point');
+      setValue('#mc-propLightIntensity',
+        settings.intensity === undefined ? 1 : settings.intensity);
+      setValue('#mc-propLightRange', settings.range || 0);
+    }
+  }
+
   function refreshPropsPanel() {
     const panel = document.getElementById('mc-props');
     if (!panel) return;
@@ -129,6 +176,7 @@ export function initRuntimePropsFields(ctx) {
 
     fillTextFields(panel, layer);
     fillFillFields(panel, layer);
+    fill3dFields(panel, layer);
   }
 
   return { refreshPropsPanel };

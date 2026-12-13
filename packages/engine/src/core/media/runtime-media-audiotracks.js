@@ -6,6 +6,13 @@ import {
   layerSpeedMapping,
   speedAtItemMs,
 } from '../geometry/geometry.js';
+import { audioStudioPlaybackRate } from '../scene/audio-studio.js';
+import {
+  applyAudioStudioChain,
+  effectiveAudioStudioSettings,
+  ensureAudioStudioChain,
+  isAudioStudioEnabled,
+} from '../audio-studio/runtime-audio-studio.js';
 
 export function initRuntimeMediaAudioTracks(ctx) {
   const state = sharedRuntimeState;
@@ -37,7 +44,8 @@ export function initRuntimeMediaAudioTracks(ctx) {
     const layerSpeed = mapping
       ? speedAtItemMs(mapping, itemMs || 0)
       : layer && Number.isFinite(layer.speed) && layer.speed > 0 ? layer.speed : 1;
-    return Math.max(0.0625, Math.min(4, layerSpeed * (ctx.audioRate || 1)));
+    const settings = effectiveAudioStudioSettings(ctx.scene, layer?.id);
+    return audioStudioPlaybackRate(layerSpeed, ctx.audioRate || 1, settings);
   }
 
   function firstActiveAudioLayer() {
@@ -133,14 +141,6 @@ export function initRuntimeMediaAudioTracks(ctx) {
     return output;
   }
 
-  function sharedAudioContext() {
-    if (!window.mcAudioContext) {
-      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextCtor) window.mcAudioContext = new AudioContextCtor();
-    }
-    return window.mcAudioContext;
-  }
-
   function rebuildAudioTracks() {
     disposeAudioTracks();
     if (!ctx.scene) return 0;
@@ -155,23 +155,21 @@ export function initRuntimeMediaAudioTracks(ctx) {
       const element = new Audio(source.url);
       element.preload = "auto";
       element.loop = false;
-      let gainNode = null;
-      try {
-        const audioContext = sharedAudioContext();
-        if (audioContext) {
-          if (/^https?:\/\//i.test(source.url)) element.crossOrigin = "anonymous";
-          const sourceNode = audioContext.createMediaElementSource(element);
-          gainNode = audioContext.createGain();
-          sourceNode.connect(gainNode);
-          gainNode.connect(audioContext.destination);
-        }
-      } catch {}
+      if (/^https?:\/\//i.test(source.url)) element.crossOrigin = "anonymous";
+      // Audio Studio chain (pitch shift, low-pass, echo, volume).
+      // It is attached even while the addon is disabled, with
+      // neutral settings, so enabling the addon needs no rebuild;
+      // the master gain still carries the layer gain channel.
+      const chain = ensureAudioStudioChain(
+        element, layer.label || trackId);
+      const gainNode = chain ? chain.master : null;
       const track = {
         id: trackId,
         layer,
         offsetMs,
         audioElement: element,
         gainNode,
+        chain,
         src: source.url,
         label: source.name || layer.src,
         broken: false,
@@ -217,8 +215,12 @@ export function initRuntimeMediaAudioTracks(ctx) {
     return (track.layer.trimStartMs || 0) + itemMs * effectivePlaybackRate(track.layer, itemMs);
   }
 
-  function applyPitchSetting(element) {
-    const keepPitch = ctx.pitchKeepEl ? ctx.pitchKeepEl.checked : true;
+  function applyPitchSetting(element, layer) {
+    // Per-layer Audio Studio setting wins while the addon is
+    // enabled; otherwise the global Keep pitch checkbox applies.
+    const keepPitch = isAudioStudioEnabled() && layer
+      ? effectiveAudioStudioSettings(ctx.scene, layer.id).preservePitch
+      : ctx.pitchKeepEl ? ctx.pitchKeepEl.checked : true;
     if (element.preservesPitch !== undefined) element.preservesPitch = keepPitch;
     if ("mozPreservesPitch" in element) element.mozPreservesPitch = element.preservesPitch;
     if ("webkitPreservesPitch" in element) element.webkitPreservesPitch = element.preservesPitch;
@@ -231,6 +233,7 @@ export function initRuntimeMediaAudioTracks(ctx) {
     if (element.muted !== muted) element.muted = muted;
     if (muted) {
       if (!element.paused) element.pause();
+      if (track.chain) applyAudioStudioChain(track.chain, null, 0);
       if (element.volume !== 0) element.volume = 0;
       track.playPending = false;
       return;
@@ -243,11 +246,12 @@ export function initRuntimeMediaAudioTracks(ctx) {
     }
     const rate = effectivePlaybackRate(track.layer, positionMs - ctx.audioOffsetMs - windowMs.start);
     if (Math.abs(element.playbackRate - rate) > 0.0001) element.playbackRate = rate;
-    applyPitchSetting(element);
+    applyPitchSetting(element, track.layer);
 
     const sourceTimeMs = audioSourceTimeAt(track, positionMs);
     const durationMs = track.durationMs || (Number.isFinite(element.duration) ? element.duration * 1000 : 0);
     if (sourceTimeMs < 0 || (durationMs > 0 && sourceTimeMs >= durationMs)) {
+      if (track.chain) applyAudioStudioChain(track.chain, null, 0);
       if (element.volume !== 0) element.volume = 0;
       if (!element.paused) element.pause();
       track.playPending = false;
@@ -255,12 +259,13 @@ export function initRuntimeMediaAudioTracks(ctx) {
     }
 
     const gain = Math.max(0, evaluateLayerGain(track.layer, positionMs - track.offsetMs));
-    if (track.gainNode) {
+    if (track.chain) {
       try {
         if (window.mcAudioContext && window.mcAudioContext.state === "suspended" && ctx.playing) {
           window.mcAudioContext.resume();
         }
-        track.gainNode.gain.value = gain;
+        applyAudioStudioChain(track.chain,
+          effectiveAudioStudioSettings(ctx.scene, track.layer.id), gain);
         element.volume = 1;
       } catch {
         element.volume = Math.max(0, Math.min(1, gain));

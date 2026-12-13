@@ -1,0 +1,10 @@
+{
+  "name": "@motioncraft/addon-audio-easing",
+  "version": "0.0.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Bundled MotionCraft addon: audio envelope driven keyframe interpolation.",
+  "scripts": {
+    "test": "node --test test/audio-easing.test.mjs"
+  }
+}

@@ -8,6 +8,7 @@ import { initDesktopMultiSelect } from './desktop-multi-select.js';
 import { installThemeStyles } from './desktop-theme-styles.js';
 import { createSimpleMode } from './desktop-simple-mode.js';
 import { createDesktopTopbar } from './desktop-topbar.js';
+import { createBulkMedia } from './desktop-bulk-media.js';
 import { matchesAcceptList, projectFileAccept } from '../../core/native/addon-import-client.js';
 
 export function initDesktopToolbar() {
@@ -18,6 +19,7 @@ export function initDesktopToolbar() {
   const byId = id => document.getElementById(id);
   const simpleMode = createSimpleMode(live, byId);
   const topbar = createDesktopTopbar(live, byId, undoScene, redoScene);
+  createBulkMedia(live, byId).init();
 
   function openProjectFromPath() {
     const match = /\/project\/([A-Za-z0-9_-]{8,64})/.exec(location.pathname);

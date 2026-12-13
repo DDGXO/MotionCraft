@@ -9,6 +9,8 @@ export function initRuntimeAudioRowsHelpers(ctx) {
     text: { bg: "#7245a3", text: "#e2c6ff" },
     shape: { bg: "#3d4f9a", text: "#c1ceff" },
     camera: { bg: "#8c4414", text: "#ffd2b3" },
+    object3d: { bg: "#14532d", text: "#a7f3c5" },
+    light: { bg: "#713f12", text: "#fde68a" },
     composition: { bg: "#8a6a1f", text: "#ffe2a0" },
     default: { bg: "#3a3f55", text: "#c9cde0" }
   };
@@ -43,6 +45,8 @@ export function initRuntimeAudioRowsHelpers(ctx) {
     const fillKind = (layer.fillKind || "").toLowerCase();
     const tag = (layer.tag || "").toLowerCase();
     if (tag === "camera") return KIND_COLORS.camera;
+    if (tag === "object3d") return KIND_COLORS.object3d;
+    if (tag === "light") return KIND_COLORS.light;
     if (tag === "audio" || fillKind === "audio") return KIND_COLORS.audio;
     if (fillKind === "image" || fillKind === "photo") return KIND_COLORS.image;
     if (fillKind === "video") return KIND_COLORS.video;
@@ -68,7 +72,10 @@ export function initRuntimeAudioRowsHelpers(ctx) {
     const transform = layer.transform || {};
     addChannel(transform.location);
     addChannel(transform.scale);
+    addChannel(transform.scaleZ);
     addChannel(transform.rotation);
+    addChannel(transform.rotationX);
+    addChannel(transform.rotationY);
     addChannel(transform.opacity);
     addChannel(transform.pivot);
     addChannel(transform.skew);

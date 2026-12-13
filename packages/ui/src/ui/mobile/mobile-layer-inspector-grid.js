@@ -7,7 +7,8 @@ import {
   renderMoveTransform,
   renderCameraOptions,
   renderSpeedControl,
-  renderEffects
+  renderEffects,
+  renderObject3dOptions
 } from '../inspector/inspector.js';
 import { openLiveShape, openEditPoints } from '../editor/live-shape.js';
 import { openTextEditor } from '../editor/text-editor.js';
@@ -46,7 +47,8 @@ export function createLayerInspectorGrid(engine, getSubpanel) {
     on('mc-btn-editcontext', 'click', () => {
       const layer = selected();
       if (!layer) return;
-      if (layer.tag === 'camera') subpanel.open('Camera Controls', renderCameraOptions);
+      if (layer.tag === 'object3d' || layer.tag === 'light') subpanel.open('3D (experimental)', renderObject3dOptions);
+      else if (layer.tag === 'camera') subpanel.open('Camera Controls', renderCameraOptions);
       else if (engine.isGroup?.(layer)) engine.enterGroup?.(layer);
       else if (layer.tag === 'text') openTextEditor(layer);
       else if (layer.tag === 'drawing') window.openDrawingMode?.(layer);

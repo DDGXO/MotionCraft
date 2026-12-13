@@ -54,6 +54,8 @@ export function createLayerParentPicker() {
     if (layer.tag === 'composition' || layer.tag === 'group' || engineNow.isGroup?.(layer)) {
       return ['icon-080.svg', '#a370f7', 'Group'];
     }
+    if (layer.tag === 'object3d') return ['icon-067.svg', '#7ee2a8', '3D Object'];
+    if (layer.tag === 'light') return ['icon-039.svg', '#ffd75e', 'Light'];
     if (layer.tag === 'text') return ['icon-063.svg', '#ff9c00', 'Text'];
     if (layer.tag === 'audio') return ['icon-029.svg', '#5cdbd3', 'Audio'];
     if (layer.fillKind === 'media' || layer.fillImageRef || layer.fillVideoRef) {

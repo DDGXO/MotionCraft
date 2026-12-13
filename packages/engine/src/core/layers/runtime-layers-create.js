@@ -10,6 +10,7 @@ import {
   translateExternalProjectText,
 } from '../native/addon-import-client.js';
 import { SHAPE_TITLES as shapeLabels } from '../../catalog/shapes/shapes-catalog.js';
+import { parseGlb } from '../../effects/webgl/object3d/object3d-glb.js';
 
 export function initRuntimeLayersCreate(ctx) {
   const commitEdit = (...args) => ctx.commitEdit(...args);
@@ -204,6 +205,200 @@ export function initRuntimeLayersCreate(ctx) {
     return addSimpleLayer('null', 'Null Object');
   }
 
+  // Experimental 3D: a 3D layer needs a camera and a light to read
+  // as 3D. When the scene has none, add them first. The camera sits
+  // at the scene center with the fov-60 distance, which is the
+  // identity transform for flat layers, so existing 2D content does
+  // not move when it appears.
+  async function ensureCameraAndLight(dimensions) {
+    const layers = layersInCurrentScene();
+    const cameraDistance = Math.round(
+      (dimensions.height / 2) / Math.tan((60 * Math.PI) / 360),
+    );
+    if (!layers.some((layer) => layer.tag === 'camera')) {
+      const camera = baseLayer('camera', 'Camera', dimensions, {
+        fillKind: 'none',
+        opaque: false,
+        cameraType: 'perspective',
+        fov: 60,
+        cameraZoom: cameraDistance,
+        transform: {
+          location: fixedChannel([
+            Math.round(dimensions.width / 2),
+            Math.round(dimensions.height / 2),
+            cameraDistance,
+          ]),
+          scale: fixedChannel([1, 1]),
+          rotation: fixedChannel([0]),
+          rotationX: fixedChannel([0]),
+          rotationY: fixedChannel([0]),
+          opacity: fixedChannel([1]),
+        },
+        focusBlur: {
+          enabled: false,
+          distance: cameraDistance,
+          depthOfField: 100,
+          strength: 0.5,
+        },
+        fog: {
+          enabled: false,
+          color: [1, 1, 1, 1],
+          nearZ: 0,
+          farZ: Math.round(cameraDistance * 1.5),
+        },
+      });
+      await appendLayerToScene(camera, 'Camera');
+      runtime.appendLogMessage('[3D] Camera added at scene center (fov 60)');
+    }
+    if (!layersInCurrentScene().some((layer) => layer.tag === 'light')) {
+      await appendLayerToScene(
+        buildLightLayer('point', dimensions, cameraDistance),
+        'Light',
+      );
+      runtime.appendLogMessage('[3D] Point light added');
+    }
+    return cameraDistance;
+  }
+
+  function buildLightLayer(kind, dimensions, cameraDistance) {
+    const distance = cameraDistance
+      || Math.round((dimensions.height / 2) / Math.tan((60 * Math.PI) / 360));
+    const directional = kind === 'directional';
+    return baseLayer('light', directional ? 'Directional Light' : 'Light', dimensions, {
+      fillKind: 'none',
+      fillColor: [1, 0.96, 0.9, 1],
+      light: {
+        kind,
+        intensity: kind === 'ambient' ? 0.5 : directional ? 1.1 : 2.2,
+        range: 0,
+      },
+      transform: {
+        location: fixedChannel([
+          Math.round(dimensions.width * 0.25),
+          Math.round(dimensions.height * 0.25),
+          Math.round(distance * 0.6),
+        ]),
+        scale: fixedChannel([1, 1]),
+        rotation: fixedChannel([0]),
+        rotationX: fixedChannel([directional ? -50 : 0]),
+        rotationY: fixedChannel([directional ? 30 : 0]),
+        opacity: fixedChannel([1]),
+      },
+    });
+  }
+
+  async function addLightLayer(kind = 'point') {
+    const dimensions = currentSceneDimensions();
+    const layer = buildLightLayer(kind, dimensions, 0);
+    const created = await appendLayerToScene(layer, layer.label);
+    runtime.appendLogMessage('[3D] Light layer added (' + kind + ')');
+    return created;
+  }
+
+  function object3dTransform(dimensions, rotationX, rotationY) {
+    return {
+      location: fixedChannel([
+        Math.round(dimensions.width / 2),
+        Math.round(dimensions.height / 2),
+        0,
+      ]),
+      scale: fixedChannel([1, 1]),
+      scaleZ: fixedChannel([1]),
+      rotation: fixedChannel([0]),
+      rotationX: fixedChannel([rotationX]),
+      rotationY: fixedChannel([rotationY]),
+      opacity: fixedChannel([1]),
+    };
+  }
+
+  async function addObject3dLayer(primitive = 'box') {
+    const dimensions = currentSceneDimensions();
+    await ensureCameraAndLight(dimensions);
+    const side = Math.round(Math.min(dimensions.width, dimensions.height) * 0.35);
+    const presets = {
+      box: {
+        label: '3D Box',
+        dimensions3d: [side, side, side],
+        rotation: [-18, 28],
+        fillColor: [0.25, 0.55, 1, 1],
+      },
+      sphere: {
+        label: '3D Sphere',
+        dimensions3d: [side, side, side],
+        rotation: [0, 0],
+        fillColor: [1, 0.45, 0.3, 1],
+      },
+      plane: {
+        label: '3D Plane',
+        dimensions3d: [Math.round(side * 1.7), Math.round(side * 1.7), 1],
+        rotation: [-55, 0],
+        fillColor: [0.35, 0.85, 0.55, 1],
+      },
+    };
+    const preset = presets[primitive] || presets.box;
+    const layer = baseLayer('object3d', preset.label, dimensions, {
+      fillKind: 'color',
+      fillColor: preset.fillColor,
+      size: fixedChannel([side, side]),
+      object3d: {
+        primitive: presets[primitive] ? primitive : 'box',
+        dimensions: preset.dimensions3d,
+        roughness: 0.55,
+        metalness: 0.05,
+        modelUri: '',
+        modelName: '',
+      },
+      transform: object3dTransform(
+        dimensions, preset.rotation[0], preset.rotation[1],
+      ),
+    });
+    const created = await appendLayerToScene(layer, preset.label);
+    runtime.appendLogMessage('[3D] ' + preset.label + ' layer added');
+    return created;
+  }
+
+  async function addModelFileLayer(file) {
+    if (!runtime.activeScene || !file) return null;
+    const dimensions = currentSceneDimensions();
+    let model;
+    try {
+      model = parseGlb(await file.arrayBuffer());
+    } catch (error) {
+      runtime.appendLogMessage('[3D] GLB import failed: ' + error.message);
+      return null;
+    }
+    await ensureCameraAndLight(dimensions);
+    const uploaded = await runtime.uploadProjectFile(file);
+    const modelUri = uploaded ? uploaded.url : URL.createObjectURL(file);
+    if (!uploaded) {
+      runtime.appendLogMessage(
+        '[3D] Model upload failed; it will only live in this session',
+      );
+    }
+    const target = Math.round(Math.min(dimensions.width, dimensions.height) * 0.55);
+    const label = file.name.replace(/\.glb$/i, '') || '3D Model';
+    const layer = baseLayer('object3d', label, dimensions, {
+      fillKind: 'color',
+      fillColor: [1, 1, 1, 1],
+      size: fixedChannel([target, target]),
+      object3d: {
+        primitive: 'model',
+        dimensions: [target, target, target],
+        roughness: undefined,
+        metalness: undefined,
+        modelUri,
+        modelName: file.name,
+      },
+      transform: object3dTransform(dimensions, 0, 0),
+    });
+    const created = await appendLayerToScene(layer, label);
+    runtime.appendLogMessage(
+      '[3D] GLB model added: ' + file.name + ' (' + model.meshes.length
+      + ' mesh(es), ' + Math.round(model.triangleCount) + ' triangles)',
+    );
+    return created;
+  }
+
   function addGroupLayer() {
     const dimensions = currentSceneDimensions();
     const innerScene = createRuntimeScene({
@@ -359,6 +554,9 @@ export function initRuntimeLayersCreate(ctx) {
     addTextLayer,
     addCameraLayer,
     addNullLayer,
+    addObject3dLayer,
+    addLightLayer,
+    addModelFileLayer,
     addGroupLayer,
     addMediaFileLayer,
     addAudioFileLayer,

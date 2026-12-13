@@ -25,6 +25,15 @@ export function initRuntimeKf(ctx) {
     switch (propertyName) {
       case 'loc': return transform.location;
       case 'rot': return transform.rotation;
+      case 'rotX':
+        if (!transform.rotationX) transform.rotationX = { value: [0], keyframes: [] };
+        return transform.rotationX;
+      case 'rotY':
+        if (!transform.rotationY) transform.rotationY = { value: [0], keyframes: [] };
+        return transform.rotationY;
+      case 'scZ':
+        if (!transform.scaleZ) transform.scaleZ = { value: [1], keyframes: [] };
+        return transform.scaleZ;
       case 'sc': return transform.scale;
       case 'op': return transform.opacity;
       case 'skew': return transform.skew;

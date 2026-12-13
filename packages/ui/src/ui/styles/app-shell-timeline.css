@@ -275,3 +275,37 @@ kbd {
   display: inline-block; width: 9px; height: 9px; border-radius: 3px;
   margin-right: 5px; vertical-align: -1px;
 }
+
+/* Bookmark sets dialog (timeline toolbar "Sets" button). */
+.mc-bm-sets-overlay {
+  position: fixed; inset: 0; z-index: 10000; display: flex;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(0,0,0,.62);
+}
+.mc-bm-sets-dialog {
+  width: min(560px, 100%); max-height: min(80vh, 720px); overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line2); border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0,0,0,.55); padding: 14px;
+  display: flex; flex-direction: column; gap: 10px; color: var(--text);
+}
+.mc-bm-sets-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mc-bm-sets-head h2 { font-size: .92rem; font-weight: 600; margin: 0; }
+.mc-bm-sets-current { font-size: .74rem; color: var(--muted); }
+.mc-bm-sets-save-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mc-bm-sets-save-row input, .mc-bm-rename-input {
+  flex: 1 1 160px; min-width: 0; background: var(--card2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: .8rem;
+}
+.mc-bm-set-list { display: flex; flex-direction: column; gap: 6px; }
+.mc-bm-sets-empty { font-size: .76rem; color: var(--muted); padding: 8px 2px; }
+.mc-bm-set-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  background: var(--card2); border: 1px solid var(--line);
+  border-radius: 9px; padding: 8px 10px;
+}
+.mc-bm-set-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mc-bm-set-name { font-size: .82rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-bm-set-meta { font-size: .68rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-bm-set-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.mc-bm-set-actions .mc-bm-danger { color: var(--bad, #e07a7a); }
+.mc-bm-sets-status { font-size: .74rem; color: var(--accent); min-height: 1em; }

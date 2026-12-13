@@ -15,6 +15,7 @@ import {
   prepareAudioTrack,
   readFinishedMp4
 } from "./ffmpeg-session.js";
+import { exportFrameCount, exportFrameTimeMs } from "../../core/export/export-range.js";
 
 async function captureCanvasJpeg(canvas, quality = 0.85) {
   if (typeof canvas.toBlob === "function") {
@@ -62,9 +63,8 @@ async function exportFramesWithFfmpeg({
 }) {
   const width = canvas.width - (canvas.width % 2);
   const height = canvas.height - (canvas.height % 2);
-  const frameDurationMs = 1000 / fps;
   // End time is exclusive, matching the WebCodecs path.
-  const totalFrames = Math.max(1, Math.round((endMs - startMs) / frameDurationMs));
+  const totalFrames = exportFrameCount(endMs - startMs, fps);
   const exportStartedAt = performance.now();
   const reportProgress = (info) =>
     onProgress({ total: totalFrames, elapsedMs: performance.now() - exportStartedAt, ...info });
@@ -115,7 +115,7 @@ async function exportFramesWithFfmpeg({
         break;
       }
       const frameStartedAt = performance.now();
-      const frameTimeMs = startMs + frameIndex * frameDurationMs;
+      const frameTimeMs = exportFrameTimeMs(startMs, frameIndex, fps);
       if (prepareFrame) await prepareFrame(frameTimeMs);
 
       const renderStartedAt = performance.now();

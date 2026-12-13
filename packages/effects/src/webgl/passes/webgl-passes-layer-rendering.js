@@ -16,6 +16,10 @@ import {
   utilityNumber,
   utilityParamValues,
 } from './webgl-passes-utility-effects.js';
+import {
+  isObject3dLayer,
+  renderObject3dLayer,
+} from '../object3d/object3d-renderer.js';
 
 // Parent Link Helper: scale and rotation inherited from ancestors can be
 // locked (not inherited at all) or weighted (inherited by a percentage).
@@ -119,6 +123,14 @@ export const layerRenderingMethods = {
       element.alpha * alphaScale * this.combinedAncestorAlpha(layer, layerTimeSec),
     );
     if (effectiveAlpha <= 0) return;
+
+    // Experimental 3D layers render through their own depth pass and
+    // composite in timeline order; the 2D raster path below is
+    // untouched for every other layer kind.
+    if (isObject3dLayer(layer)) {
+      renderObject3dLayer(this, layer, progress, layerTimeSec, alphaScale, element);
+      return;
+    }
 
     const layerSize = this.measureLayerSize(layer, scene);
     const sceneScale = this.workHeight / scene.height;

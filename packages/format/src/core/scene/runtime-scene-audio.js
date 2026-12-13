@@ -1,5 +1,9 @@
 import { sharedRuntimeState as runtime } from '../state/runtime-shared.js';
 import { evaluateChannel } from '../geometry/geometry.js';
+import {
+  effectiveAudioStudioSettings,
+  isAudioStudioEnabled,
+} from '../audio-studio/runtime-audio-studio.js';
 
 export function initRuntimeSceneAudio() {
 
@@ -39,6 +43,13 @@ export function initRuntimeSceneAudio() {
       offsetMs: runtime.audioOffsetMs,
       rate: runtime.audioRate,
       gainPoints,
+      // Audio Studio per-layer settings, only while the addon is
+      // enabled; the export mix applies volume, pitch shift, echo,
+      // and low-pass from these. Pitch preservation itself stays a
+      // preview feature (buffer sources pitch-follow their rate).
+      studio: isAudioStudioEnabled()
+        ? effectiveAudioStudioSettings(runtime.activeScene, layer.id)
+        : null,
     };
   }
 

@@ -39,6 +39,20 @@ export function initRuntimePropsPanel(ctx) {
       <div class="mc-props-row"><label class="field" style="flex:1">X<input type="number" id="mc-propX" step="1"></label><label class="field" style="flex:1">Y<input type="number" id="mc-propY" step="1"></label></div>
       <div class="mc-props-row"><label class="field" style="flex:1">Rot °<input type="number" id="mc-propR" step="0.1"></label><label class="field" style="flex:1">Scale X %<input type="number" id="mc-propSX" step="0.1"></label></div>
       <div class="mc-props-row"><label class="field" style="flex:1">Scale Y %<input type="number" id="mc-propSY" step="0.1"></label><button class="iconbtn on" type="button" id="mc-propLink" title="Lock X &amp; Y scale to stay in proportion" style="width:44px;height:34px">🔗</button></div>
+      <div id="mc-sec-3d" style="display:none">
+      <div class="mc-props-sec">3D (experimental)</div>
+      <div class="mc-props-row"><label class="field" style="flex:1">Z<input type="number" id="mc-propZ" step="1"></label><label class="field" style="flex:1">Scale Z %<input type="number" id="mc-propSZ" step="0.1"></label></div>
+      <div class="mc-props-row"><label class="field" style="flex:1">Rot X °<input type="number" id="mc-propRX" step="0.1"></label><label class="field" style="flex:1">Rot Y °<input type="number" id="mc-propRY" step="0.1"></label></div>
+      <div id="mc-prop3dObject">
+      <label class="field">Primitive<select id="mc-propPrimitive"><option value="box">Box</option><option value="sphere">Sphere</option><option value="plane">Plane</option><option value="model">GLB Model</option></select></label>
+      <div class="mc-props-row"><label class="field" style="flex:1">Size X<input type="number" id="mc-propDimX" step="1" min="1"></label><label class="field" style="flex:1">Size Y<input type="number" id="mc-propDimY" step="1" min="1"></label><label class="field" style="flex:1">Size Z<input type="number" id="mc-propDimZ" step="1" min="1"></label></div>
+      <div class="mc-props-row"><label class="field" style="flex:1">Roughness<input type="number" id="mc-propRough" step="0.05" min="0" max="1"></label><label class="field" style="flex:1">Metalness<input type="number" id="mc-propMetal" step="0.05" min="0" max="1"></label></div>
+      </div>
+      <div id="mc-prop3dLight">
+      <label class="field">Light type<select id="mc-propLightKind"><option value="point">Point</option><option value="directional">Directional</option><option value="ambient">Ambient</option></select></label>
+      <div class="mc-props-row"><label class="field" style="flex:1">Intensity<input type="number" id="mc-propLightIntensity" step="0.1" min="0"></label><label class="field" style="flex:1">Range (0 = auto)<input type="number" id="mc-propLightRange" step="10" min="0"></label></div>
+      </div>
+      </div>
       <div class="mc-props-sec" id="mc-sec-bord">Outline &amp; Shadow</div>
       <label class="check"><input type="checkbox" id="mc-propBord"><span>Border (stroke)</span></label>
       <div class="mc-props-row" id="mc-propBordRow"><label class="field" style="flex:1">Width<input type="number" id="mc-propBordSize" min="0" step="1"></label><input type="color" id="mc-propBordColor" title="Border color"><select id="mc-propBordDir" style="width:92px"><option value="outside">Outside</option><option value="center">Center</option><option value="inside">Inside</option></select></div>
@@ -68,6 +82,7 @@ export function initRuntimePropsPanel(ctx) {
 
     ctx.bindPropsAppearance(panel, field, liveRender);
     ctx.bindPropsTransform(panel, field);
+    if (ctx.bindProps3d) ctx.bindProps3d(panel, field);
     ctx.bindPropsBorderShadow(panel, field);
     ctx.bindPropsText(panel, field, liveRender);
     ctx.appendPropsKeyframeRow(panel);

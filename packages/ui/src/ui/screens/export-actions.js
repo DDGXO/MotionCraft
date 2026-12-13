@@ -1,18 +1,38 @@
-import { videoChoice, engine, saveBlob, sceneTitle } from './export-sheet-state.js';
+import {
+  videoChoice,
+  engine,
+  saveBlob,
+  sceneTitle,
+  currentRange,
+  refreshRangeControls,
+  logExportStep,
+} from './export-sheet-state.js';
+import { rangeFileSuffix, formatRangeLabel } from '../../core/export/export-range.js';
 import { showExportProgressModal } from './export-progress.js';
 import { exportNativeProjectXml } from '../../core/native/addon-import-client.js';
 
 async function runVideoExport() {
+  const range = currentRange();
   const fields = {
     expRes: videoChoice.resolution,
     expFps: String(videoChoice.frameRate),
     expBitrate: String(videoChoice.quality),
     expCodec: videoChoice.codec,
+    expStartSec: String(range.startMs / 1000),
+    expEndSec: String(range.endMs / 1000),
   };
   for (const [id, value] of Object.entries(fields)) {
     const field = document.getElementById(id);
-    if (field) field.value = value;
+    if (!field) continue;
+    if ((id === 'expStartSec' || id === 'expEndSec') && Number(field.max) < Number(value)) {
+      field.max = value;
+    }
+    field.value = value;
   }
+  logExportStep(
+    `video export range ${formatRangeLabel(range)}: ${range.startMs}ms-${range.endMs}ms `
+    + `of ${range.durationMs}ms (${range.rangeMs}ms) @ ${videoChoice.frameRate}fps`,
+  );
   showExportProgressModal(() => engine()?.cancelVideoExport?.());
   if (engine()?.startVideoExport) {
     engine().startVideoExport({
@@ -20,6 +40,8 @@ async function runVideoExport() {
       fps: videoChoice.frameRate,
       bitrate: videoChoice.quality,
       codec: videoChoice.codec,
+      rangeStartSec: range.startMs / 1000,
+      rangeEndSec: range.endMs / 1000,
     });
   } else {
     document.getElementById('expStart')?.click();
@@ -27,6 +49,11 @@ async function runVideoExport() {
 }
 
 async function runSequenceExport() {
+  const range = currentRange();
+  logExportStep(
+    `image sequence range ${formatRangeLabel(range)}: ${range.startMs}ms-${range.endMs}ms `
+    + `of ${range.durationMs}ms (${range.rangeMs}ms)`,
+  );
   showExportProgressModal(() => engine()?.cancelVideoExport?.());
   const heading = document.querySelector('#mc-export-progress-modal .mc-progress-title');
   if (heading) heading.textContent = 'Exporting Image Sequence...';
@@ -42,9 +69,9 @@ async function runSequenceExport() {
           status: `Save frame ${progress.frame}/${progress.total}`,
         },
       }));
-    });
+    }, null, { startMs: range.startMs, endMs: range.endMs });
     document.getElementById('mc-export-progress-modal')?.classList.remove('open');
-    if (archive) saveBlob(archive, `${sceneTitle('project')}_frames.zip`);
+    if (archive) saveBlob(archive, `${sceneTitle('project')}_frames${rangeFileSuffix(range)}.zip`);
   } catch (error) {
     document.getElementById('mc-export-progress-modal')?.classList.remove('open');
     alert(`Image sequence export failed: ${error.message}`);
@@ -193,6 +220,14 @@ async function runPackageExport(asTemplate) {
 export async function dispatchExport(sheet) {
   const chosen = sheet.querySelector('.mc-export-item.active')?.dataset.type || 'video';
   const asTemplate = sheet.querySelector('#mc-template-toggle-input')?.checked;
+  if (chosen === 'video' || chosen === 'sequence') {
+    const range = currentRange();
+    if (range.error) {
+      refreshRangeControls(sheet);
+      logExportStep(`export blocked by invalid range: ${range.error}`);
+      return;
+    }
+  }
   sheet.classList.remove('open');
   if (chosen === 'video') await runVideoExport();
   else if (chosen === 'sequence') await runSequenceExport();

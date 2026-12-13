@@ -4,6 +4,7 @@ import {
   Mp4PacketMuxer,
   MAX_VIDEO_PACKET_QUEUE,
 } from '../../effects/webgl/engine/webgl-engine.js';
+import { exportFrameCount, exportFrameTimeMs } from './export-range.js';
 
 export function initRuntimeExportWebCodecs(ctx) {
   const DEFAULT_SAMPLE_RATE = ctx.DEFAULT_SAMPLE_RATE;
@@ -94,7 +95,7 @@ export function initRuntimeExportWebCodecs(ctx) {
     const frameIntervalMs = 1000 / fps;
     // End time is exclusive: a 3000ms range at 30fps is 90 frames,
     // the last one starting at 2966.7ms, not a 91st frame at 3000ms.
-    const totalFrames = Math.max(1, Math.round((endMs - startMs) / frameIntervalMs));
+    const totalFrames = exportFrameCount(endMs - startMs, fps);
     const exportApis = detectExportApis();
     const snapshot = createSnapshotCanvas(width, height, canvas);
     const audioRequested = hasAudioRequest(audio);
@@ -307,7 +308,7 @@ export function initRuntimeExportWebCodecs(ctx) {
         if (encoderError) throw markAsCodecFailure(encoderError);
 
         const frameStarted = performance.now();
-        const frameTimeMs = startMs + frameIndex * frameIntervalMs;
+        const frameTimeMs = exportFrameTimeMs(startMs, frameIndex, fps);
         if (prepareFrame) await prepareFrame(frameTimeMs);
         const preparedAt = performance.now();
         renderFrame(frameTimeMs);

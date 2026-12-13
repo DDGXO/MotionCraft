@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effectDefinition identifier="motioncraft.effect.spring-swing" title="Spring Swing" summary="Releases the layer like a sprung sign: it swings past its rest angle, overshoots back, and settles, then repeats." family="motion" keywords="transform,spring,swing,overshoot,auto">
+    <settings>
+        <numeric key="swingAngle" value="26" minimum="-90" maximum="90" increment="0.5" label="Swing Angle" valueKind="degrees" />
+        <numeric key="restAngle" value="0" minimum="-180" maximum="180" increment="0.5" label="Rest Angle" valueKind="degrees" />
+        <numeric key="springRate" value="1.4" minimum="0.1" maximum="6" increment="0.05" label="Spring Rate" valueKind="hertz" />
+        <numeric key="damping" value="2.2" minimum="0" maximum="8" increment="0.05" label="Damping" />
+        <numeric key="repeatEvery" value="2.5" minimum="0.5" maximum="10" increment="0.1" label="Repeat Every" valueKind="seconds" />
+        <numeric key="bobAmount" value="12" minimum="0" maximum="200" increment="1" label="Bob Amount" />
+    </settings>
+    <behavior language="javascript"><![CDATA[
+// Spring swing written for MotionCraft: a damped oscillator released
+// from the swing angle once per repeat period. The cosine term carries
+// it past the rest angle, the exponential term settles it there.
+function evaluateFrame(frame, layer, settings) {
+  const elapsed = frame.time * frame.duration;
+  const period = Math.max(settings.repeatEvery, 0.05);
+  const cycleTime = elapsed % period;
+  const settle = Math.exp(-settings.damping * cycleTime);
+  const swing = Math.cos(2 * Math.PI * settings.springRate * cycleTime);
+  layer.transform.angle += settings.restAngle
+    + settings.swingAngle * settle * swing;
+  // A small vertical bob a quarter turn behind the swing sells the
+  // weight of the layer without moving its resting place.
+  const bob = Math.sin(2 * Math.PI * settings.springRate * cycleTime);
+  layer.transform.location.y += settings.bobAmount * settle * bob;
+  return layer;
+}
+]]></behavior>
+</effectDefinition>

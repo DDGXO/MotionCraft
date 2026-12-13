@@ -52,6 +52,18 @@ const FLAGS_BY_TAG = {
     hasVolume: false,
     hasText: false,
   },
+  object3d: { ...VISUAL, hasBorderAndShadow: false, hasGain: false },
+  light: {
+    hasTransform: true,
+    hasFill: true,
+    hasBorderAndShadow: false,
+    hasBlendingMode: false,
+    hasOpacity: false,
+    hasVisualEffects: false,
+    hasGain: false,
+    hasVolume: false,
+    hasText: false,
+  },
 };
 
 export function layerTypeFlags(layer) {

@@ -1,13 +1,30 @@
 import { getActiveScene } from '../../core/state/engine-runtime.js';
+import {
+  resolveExportRangeMs,
+  exportFrameCount,
+  exportFrameTimeMs,
+  formatRangeLabel,
+} from '../../core/export/export-range.js';
 
 export function createInternalExport(live) {
-  async function exportFrameSequence(onProgress, isCancelled) {
+  async function exportFrameSequence(onProgress, isCancelled, rangeOptions = {}) {
     const scene = getActiveScene();
     if (!live.renderEngine || !scene) return null;
     const totalMs = scene.durationMs || 0;
     const fps = live.selectedExportFps() || 30;
-    const stepMs = 1000 / fps;
-    const frameCount = Math.max(1, Math.round(totalMs / stepMs));
+    const range = resolveExportRangeMs({
+      startMs: rangeOptions.startMs,
+      endMs: rangeOptions.endMs,
+      durationMs: totalMs,
+    });
+    const frameCount = exportFrameCount(range.rangeMs, fps);
+    if (typeof live.appendLogMessage === "function") {
+      live.appendLogMessage(
+        `[EXPORT] Image sequence range ${formatRangeLabel(range)}: `
+        + `${range.startMs}ms-${range.endMs}ms of ${totalMs}ms `
+        + `(${range.rangeMs}ms, ${frameCount} frames @ ${fps}fps, first frame at ${range.startMs}ms)`
+      );
+    }
     const entries = [];
     const originalPlayhead = live.playheadTimeMs;
     const cancelled = isCancelled || (() => live.exportCancelRequested);
@@ -15,7 +32,9 @@ export function createInternalExport(live) {
       live.renderEngine.setMediaMode("export");
       for (let index = 0; index < frameCount; index++) {
         if (cancelled()) break;
-        live.renderEngine.renderAt(Math.min(totalMs, index * stepMs));
+        live.renderEngine.renderAt(
+          Math.min(totalMs, exportFrameTimeMs(range.startMs, index, fps))
+        );
         const canvas = live.viewCanvasEl || document.getElementById("view");
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
         entries.push({
@@ -115,6 +134,26 @@ export function createInternalExport(live) {
       if (optionName !== "bitrate" && !options[optionName]) continue;
       const element = document.getElementById(elementId);
       if (element) element.value = String(options[optionName]);
+    }
+    // Partial render range, in seconds. The runner reads these
+    // fields, and writing them here also keeps the desktop export
+    // panel sliders and labels in sync with the sheet choice.
+    const rangeFields = [
+      ["rangeStartSec", "expStartSec"],
+      ["rangeEndSec", "expEndSec"]
+    ];
+    const rangeElements = [];
+    for (const [optionName, elementId] of rangeFields) {
+      if (options[optionName] == null || !Number.isFinite(Number(options[optionName]))) continue;
+      const element = document.getElementById(elementId);
+      if (!element) continue;
+      const value = Math.max(0, Number(options[optionName]));
+      if (Number(element.max) < value) element.max = String(value);
+      element.value = String(value);
+      rangeElements.push(element);
+    }
+    for (const element of rangeElements) {
+      element.dispatchEvent(new Event("input", { bubbles: true }));
     }
     return live.runExport();
   }

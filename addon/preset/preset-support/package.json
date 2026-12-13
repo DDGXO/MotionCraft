@@ -5,6 +5,6 @@
   "license": "AGPL-3.0-only",
   "description": "Bundled MotionCraft support addon: translates external preset XML files into native projects and exports native projects back to preset XML.",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/*.test.mjs"
   }
 }

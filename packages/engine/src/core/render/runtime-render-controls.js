@@ -110,6 +110,7 @@ export function initRuntimeRenderControls(ctx) {
     document.getElementById('tl-bm').addEventListener('click', () => runtime.toggleBookmarkAtPlayhead());
     document.getElementById('tl-bm-next').addEventListener('click', () => runtime.jumpKeyframeDirection(1));
     document.getElementById('tl-bm-prev').addEventListener('click', () => runtime.jumpKeyframeDirection(-1));
+    document.getElementById('tl-bm-sets')?.addEventListener('click', () => runtime.openBookmarkSetsDialog?.());
     runtime.driveAudioGoEl.addEventListener('click', () => runtime.loadDriveAudio());
     runtime.driveAudioUrlEl.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') runtime.loadDriveAudio();

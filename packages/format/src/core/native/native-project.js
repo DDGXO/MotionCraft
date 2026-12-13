@@ -4,16 +4,27 @@
 // {
 //   format: "motioncraft-project", version: 2, title,
 //   canvas: { width, height, outputWidth, outputHeight, background },
-//   timeline: { durationMs, framesPerSecond, bookmarks },
+//   timeline: { durationMs, framesPerSecond, bookmarks, bookmarkSets,
+//               bookmarkPrevious },
 //   media: [{ uri, mimeType, fileName, title, durationMs, width, height, orientation }],
 //   audio: [{ id, label, source, startMs, endMs, trimStartMs, trimEndMs }],
-//   layers: [layer]
-// }
+//   layers: [layer],
+//   addons: { "<addon-id>": { ... } }  // optional addon metadata,
+// }                                      // e.g. audio-easing envelopes
+// Addon metadata is opaque to the core converter: it roundtrips
+// verbatim (runtime scene field: addonData) so addon state survives
+// save and reopen. The one exception is audio-easing, whose bindings
+// are resolved onto channels on load (see scene/audio-easing.js).
 // A layer is { id, kind, name, startMs, endMs, trimStartMs, trimEndMs,
 // parentId, hidden, blendMode, speed, source, fill, shape, text, transform,
 // gain, camera, border, shadow, path, pathStroke, strokes, effects,
-// children, composition, editor }. Kinds are shape, text, group,
-// composition, null, camera, audio, and drawing. A composition layer holds
+// children, composition, editor, object3d, light }. Kinds are shape, text,
+// group, composition, null, camera, audio, drawing, object3d, and light.
+// An object3d layer carries { primitive, dimensions, roughness, metalness,
+// modelUri, modelName }; a light layer carries { kind, intensity, range }.
+// Transform channels rotationX, rotationY, and scaleZ sit beside the 2D
+// rotation/scale channels so each 3D axis keyframes independently.
+// A composition layer holds
 // a nested native document; a group layer holds child layers.
 // An animated channel is { value: [...], keyframes: [{ time, value,
 // easing }] } where time is in seconds relative to the layer start (so
@@ -41,6 +52,12 @@
 import { readHexColor } from '../easing/easing-values.js';
 import { readCurveExpression } from '../easing/easing-curves.js';
 import { pathBounds } from '../easing/svg-path.js';
+import {
+  normalizeBookmarkPrevious,
+  normalizeBookmarkSets,
+  normalizeBookmarkTimes,
+} from './bookmark-sets.js';
+import { attachAudioEasingToScene } from '../scene/audio-easing.js';
 
 export const NATIVE_PROJECT_FORMAT = 'motioncraft-project';
 export const NATIVE_PROJECT_VERSION = 2;
@@ -60,6 +77,8 @@ const KIND_TO_TAG = {
   camera: 'camera',
   audio: 'audio',
   drawing: 'drawing',
+  object3d: 'object3d',
+  light: 'light',
 };
 const TAG_TO_KIND = Object.fromEntries(
   Object.entries(KIND_TO_TAG).map(([kind, tag]) => [tag, kind]),
@@ -229,6 +248,8 @@ export function createRuntimeLayer(partial = {}) {
     effects: [],
     children: [],
     scene: null,
+    object3d: null,
+    light: null,
   };
   const { transform, ...rest } = input;
   Object.assign(layer, rest);
@@ -252,9 +273,23 @@ export function createRuntimeScene(partial = {}) {
     media: [],
     audio: [],
     bookmarks: [],
+    bookmarkSets: [],
+    bookmarkPrevious: null,
     layers: [],
+    addonData: {},
     ...input,
   });
+}
+
+// Addon metadata is plain JSON data; clone it at the document boundary
+// so the saved document and the runtime scene never share references.
+function cloneAddonData(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return {};
+  }
 }
 
 // Turn any media reference into the native scheme. Web, blob, and data
@@ -432,6 +467,9 @@ function layerToNative(layer) {
   };
   if (transform.pivot) nativeTransform.pivot = channelToNative(transform.pivot);
   if (transform.skew) nativeTransform.skew = channelToNative(transform.skew);
+  if (transform.rotationX) nativeTransform.rotationX = channelToNative(transform.rotationX);
+  if (transform.rotationY) nativeTransform.rotationY = channelToNative(transform.rotationY);
+  if (transform.scaleZ) nativeTransform.scaleZ = channelToNative(transform.scaleZ);
 
   const shapeProperties = {};
   for (const [name, property] of Object.entries(layer.shapeProps || {})) {
@@ -539,6 +577,23 @@ function layerToNative(layer) {
     children: (layer.children || []).map(layerToNative),
     composition: layer.scene ? sceneToNativeProject(layer.scene) : undefined,
     editor: Object.keys(editor).length ? editor : undefined,
+    object3d: layer.object3d
+      ? {
+        primitive: layer.object3d.primitive || 'box',
+        dimensions: (layer.object3d.dimensions || [200, 200, 200]).slice(0, 3),
+        roughness: layer.object3d.roughness,
+        metalness: layer.object3d.metalness,
+        modelUri: layer.object3d.modelUri || '',
+        modelName: layer.object3d.modelName || '',
+      }
+      : undefined,
+    light: layer.light
+      ? {
+        kind: layer.light.kind || 'point',
+        intensity: layer.light.intensity === undefined ? 1 : layer.light.intensity,
+        range: layer.light.range || 0,
+      }
+      : undefined,
   };
   return native;
 }
@@ -619,6 +674,15 @@ function layerFromNative(native, documentVersion = NATIVE_PROJECT_VERSION) {
       ...(transform.skew
         ? { skew: readChannel(transform.skew, [0, 0]) }
         : {}),
+      ...(transform.rotationX
+        ? { rotationX: readChannel(transform.rotationX, [0]) }
+        : {}),
+      ...(transform.rotationY
+        ? { rotationY: readChannel(transform.rotationY, [0]) }
+        : {}),
+      ...(transform.scaleZ
+        ? { scaleZ: readChannel(transform.scaleZ, [1]) }
+        : {}),
     },
     fillColor: colorToNative(fill.color),
     gradient: gradientFromNative(fill.gradient),
@@ -657,6 +721,26 @@ function layerFromNative(native, documentVersion = NATIVE_PROJECT_VERSION) {
       (child) => layerFromNative(child, documentVersion),
     ),
     scene: native.composition ? sceneFromNativeProject(native.composition) : null,
+    object3d: native.object3d
+      ? {
+        primitive: native.object3d.primitive || 'box',
+        dimensions: Array.isArray(native.object3d.dimensions)
+          ? native.object3d.dimensions.slice(0, 3).map(Number)
+          : [200, 200, 200],
+        roughness: native.object3d.roughness,
+        metalness: native.object3d.metalness,
+        modelUri: native.object3d.modelUri || '',
+        modelName: native.object3d.modelName || '',
+      }
+      : null,
+    light: native.light
+      ? {
+        kind: native.light.kind || 'point',
+        intensity: native.light.intensity === undefined
+          ? 1 : Number(native.light.intensity),
+        range: Number(native.light.range) || 0,
+      }
+      : null,
   });
 
   const keyable = native.keyable || {};
@@ -734,7 +818,11 @@ export function sceneToNativeProject(scene, options = {}) {
     timeline: {
       durationMs: scene.durationMs || 10000,
       framesPerSecond: scene.fps || 30,
-      bookmarks: (scene.bookmarks || []).slice(),
+      bookmarks: normalizeBookmarkTimes(scene.bookmarks),
+      bookmarkSets: normalizeBookmarkSets(scene.bookmarkSets),
+      ...(normalizeBookmarkPrevious(scene.bookmarkPrevious)
+        ? { bookmarkPrevious: normalizeBookmarkPrevious(scene.bookmarkPrevious) }
+        : {}),
     },
     media: [...mediaByUri.values()],
     audio: (scene.audio || []).map((entry) => ({
@@ -747,6 +835,9 @@ export function sceneToNativeProject(scene, options = {}) {
       trimEndMs: entry.trimEndMs || 0,
     })),
     layers: (scene.layers || []).map(layerToNative),
+    ...(scene.addonData && Object.keys(scene.addonData).length
+      ? { addons: cloneAddonData(scene.addonData) }
+      : {}),
   };
 }
 
@@ -765,7 +856,9 @@ export function sceneFromNativeProject(document) {
     backgroundColor: colorToNative(canvas.background ?? canvas.bgcolor),
     durationMs: Number(timeline.durationMs ?? timeline.totalTime) || 0,
     fps: Number(timeline.framesPerSecond) || 30,
-    bookmarks: (timeline.bookmarks || []).map(Number),
+    bookmarks: normalizeBookmarkTimes(timeline.bookmarks),
+    bookmarkSets: normalizeBookmarkSets(timeline.bookmarkSets),
+    bookmarkPrevious: normalizeBookmarkPrevious(timeline.bookmarkPrevious),
     media: (document.media || []).map((media) => ({
       uri: media.uri || '',
       type: media.mimeType || '',
@@ -791,9 +884,11 @@ export function sceneFromNativeProject(document) {
     layers: (document.layers || []).map(
       (layer) => layerFromNative(layer, Number(document.version)),
     ),
+    addonData: cloneAddonData(document.addons),
   });
   attachMediaMetadataToLayers(scene);
   indexSceneHierarchy(scene);
+  attachAudioEasingToScene(scene);
   return scene;
 }
 
@@ -815,6 +910,7 @@ export function blankNativeProject(settings = {}) {
       durationMs: settings.durationMs || 10000,
       framesPerSecond: settings.fps || settings.framesPerSecond || 30,
       bookmarks: [],
+      bookmarkSets: [],
     },
     media: [],
     audio: [],

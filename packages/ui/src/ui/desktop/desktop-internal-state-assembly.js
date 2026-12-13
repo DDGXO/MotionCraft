@@ -76,6 +76,9 @@ export function createInternalState(live, undoCore) {
     addAudioFileLayer: file => live.addAudioFileLayer(file),
     addNullLayer: () => live.addNullLayer(),
     addCameraLayer: () => live.addCameraLayer(),
+    addObject3dLayer: primitive => live.addObject3dLayer(primitive),
+    addLightLayer: kind => live.addLightLayer(kind),
+    addModelFileLayer: file => live.addModelFileLayer(file),
     setCameraViewEnabled: enabled => {
       if (!live.renderEngine) return;
       live.renderEngine.cameraViewEnabled = Boolean(enabled);
@@ -120,6 +123,15 @@ export function createInternalState(live, undoCore) {
       syncBookmarksToScene();
     },
     toggleBookmark: () => live.toggleBookmarkAtPlayhead(),
+    get bookmarkSets() { return live.listBookmarkSets ? live.listBookmarkSets() : { current: [], sets: [], previous: null }; },
+    saveBookmarkSet: forward("saveBookmarkSet"),
+    overwriteBookmarkSet: forward("overwriteBookmarkSet"),
+    restoreBookmarkSet: forward("restoreBookmarkSet"),
+    mergeBookmarkSet: forward("mergeBookmarkSet"),
+    deleteBookmarkSet: forward("deleteBookmarkSet"),
+    renameBookmarkSet: forward("renameBookmarkSet"),
+    restorePreviousBookmarks: forward("restorePreviousBookmarks"),
+    openBookmarkSetsDialog: forward("openBookmarkSetsDialog"),
     jumpPrevKeyframeOrBookmark: forward("jumpPrevKeyframeOrBookmark"),
     jumpNextKeyframeOrBookmark: forward("jumpNextKeyframeOrBookmark"),
     groupSelectedLayers: mode => live.groupSelectedLayers(mode),
