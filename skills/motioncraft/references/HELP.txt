@@ -1,0 +1,156 @@
+MotionCraft CLI controller
+  MotionCraft cli [--port N] <command> [args] [--key value]...
+  MotionCraft cli headless <info|render|export> ...
+
+  ping
+      check the GUI controller is alive
+  help
+      list commands
+  state
+      full editor state as JSON
+  project.new [--title T] [--width W] [--height H] [--fps N] [--bg #aarrggbb]
+      create and open a project in the GUI
+  project.open <file.xml|file.absproj|...>
+      import/open a project file in the GUI
+  project.info
+      open project summary
+  project.save [--path file.xml]
+      flush the GUI saver; optionally also write scene XML
+  project.rename <title...>
+      rename the project
+  project.settings [--width W] [--height H] [--fps N] [--bg #aarrggbb]
+      change resolution/fps/background
+  timeline.seek (--frame N | --ms N)
+      move the playhead
+  timeline.play
+      start playback
+  timeline.pause
+      pause playback
+  timeline.toggle
+      toggle playback
+  timeline.bookmark
+      toggle a bookmark at the playhead
+  undo
+      undo one edit (same history as GUI)
+  redo
+      redo one edit
+  shapes.list
+      list shape catalog
+  layer.add shape <id|name> [--label L] [--color #aarrggbb]
+      add a shape layer
+  layer.add text [--content T] [--label L] [--color #aarrggbb]
+      add a text layer
+  layer.add null|camera|light|group [--label L]
+      add a structure layer
+  layer.delete|duplicate|copy|split|clip [layer]
+      act on a layer (default: selected)
+  layer.paste
+      paste copied layers
+  layer.rename <layer> <label...>
+      rename a layer
+  layer.move <layer> <index>
+      reorder a layer
+  layer.hide|show <layer>
+      toggle layer visibility
+  layer.lock <layer> [all|timing|off]
+      lock/unlock a layer
+  layer.select <layer...> | none
+      select one or many layers
+  layer.times <layer> [--start ms] [--end ms]
+      set layer start/end
+  layer.trim [layer] [--edge start|end]
+      trim layer to playhead
+  layer.flip [layer] [--axis horizontal|vertical]
+      flip a layer
+  layer.attr <layer> <attr> [value]
+      set/remove a raw layer attribute
+  transform.set <layer> location|scale|pivot|skew|tilt <x> <y> [z]
+      set transform values
+  transform.set <layer> rotation <degrees>
+      set rotation
+  transform.set <layer> opacity <0..1>
+      set opacity
+  fill.set <layer> [--color #aarrggbb] [--type color|none|...]
+      set fill
+  blend.set <layer> <mode>
+      set blend mode
+  text.set <layer> [--content T] [--font F] [--size N] [--align left|center|right] [--color #aarrggbb]
+      edit a text layer
+  prop.set <layer> <property> <value...>
+      set any property (see keyframe refs)
+  effect.list [query]
+      list effect catalog with params
+  effect.add <layer> <effect id|key|name>
+      add an effect to a layer
+  effect.remove|duplicate <layer> <index>
+      remove/duplicate an effect
+  effect.move <layer> <from> <to>
+      reorder effects
+  effect.set <layer> <index> <param> <value...>
+      set an effect parameter
+  effect.hide|show <layer> <index>
+      toggle an effect
+  keyframe.list <layer> <property>
+      list keyframes with curva easing
+  keyframe.add <layer> <property> [--at ms] [--value v]
+      add a keyframe
+  keyframe.remove <layer> <property> <index>
+      remove a keyframe
+  keyframe.move <layer> <property> <index> --at ms
+      move a keyframe in time
+  keyframe.set <layer> <property> <index> <value...>
+      set a keyframe value
+  curva.set <layer> <property> <keyframeIndex> <x1> <y1> <x2> <y2>
+      set cubic-bezier curva handles
+  curva.set <layer> <property> <keyframeIndex> --easing "<type> <params>"
+      set any easing type
+  curva.get <layer> <property>
+      read keyframes and curva
+  group.make <layer...> [--label L]
+      group layers
+  group.enter <group>
+      enter a group
+  group.exit [--depth N]
+      leave a group
+  group.ungroup [layer]
+      ungroup the selected group
+  media.add <file>
+      import image/video/audio as a layer
+  preview.screenshot <path.png> [--width W] [--height H] [--ms N]
+      render the current frame to PNG
+  preview.quality Auto|Full|Half|Quarter
+      set preview quality
+  export.video <path.mp4> [--fps N] [--short-side N] [--codec h264|hevc|av1|vp9] [--container mp4|mov|webm|mkv]
+      export video with the real exporter
+  export.frame <path.png> [--ms N]
+      export one full-resolution frame
+  timeline.step <frames>
+      step playhead by frames
+  timeline.skip [forward|back]
+      skip to next/previous stop
+  timeline.bookmark-clear
+      remove all bookmarks
+  layer.cut [layer]
+      cut a layer
+  layer.label-color <layer> <colour|none>
+      set label colour
+  layer.parent <layer> <parent|none>
+      set layer parent
+  select.all
+      select all layers
+  align left|center|right|top|middle|bottom
+      align selection
+  distribute [horizontal|vertical]
+      distribute selection
+  scene.attr <name> [value]
+      set scene attribute (precompose/retime/depthOrder/...)
+  effect.reset <layer> <index>
+      reset effect to defaults
+  effect.apply-children <layer> <index> [on|off]
+      toggle apply-to-children
+  preview.mode grid|pixel|solo|camera [on|off]
+      toggle preview modes
+  panel.open <name>
+      open an editor panel
+  headless info|render|export ...
+      run without GUI (see headless help)
