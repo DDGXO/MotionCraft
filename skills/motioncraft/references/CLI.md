@@ -21,6 +21,27 @@ On Linux with the AppImage, the binary is the AppImage itself:
 Options are `--key value` pairs. A `--key` with no following value is a
 flag. Positional arguments come before or between options.
 
+### Windows (temporary, until the launcher is fixed)
+
+For now, until the launcher is fixed, `MotionCraft.exe` is a GUI
+executable and shows no CLI output in the terminal: running
+`.\MotionCraft.exe cli help` in PowerShell prints nothing, the prompt
+returns immediately, and a plain `> help.txt` redirect stays empty.
+Force a wait and redirect the output handle to a file with
+`Start-Process`, then read the file:
+
+```powershell
+Start-Process .\MotionCraft.exe -ArgumentList 'cli','help' -Wait -RedirectStandardOutput help.txt; cat help.txt
+Start-Process .\MotionCraft.exe -ArgumentList 'cli','ping' -Wait -RedirectStandardOutput out.txt; cat out.txt
+```
+
+Every CLI command on Windows goes through this pattern for now:
+`-ArgumentList 'cli','<command>',...`, `-Wait`,
+`-RedirectStandardOutput <file>`, then read that file. Add
+`-RedirectStandardError err.txt` when a command prints progress or
+errors to stderr. Controller commands such as `ping` still need the
+GUI open first; `help` and `headless` do not.
+
 ## Controller mode
 
 Opening the GUI starts a controller server on loopback

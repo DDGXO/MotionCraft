@@ -26,6 +26,24 @@ On Linux with the AppImage, call the AppImage itself:
 ./MotionCraft-1.0.0-linux-x86_64.AppImage cli ping
 ```
 
+### Windows (temporary, until the launcher is fixed)
+
+For now, until the launcher is fixed, `MotionCraft.exe` is a GUI
+executable and shows no CLI output in the terminal: running
+`.\MotionCraft.exe cli help` prints nothing and returns straight to
+the prompt. Redirect the output to a file with `Start-Process`, wait
+for it, then read the file:
+
+```powershell
+Start-Process .\MotionCraft.exe -ArgumentList 'cli','help' -Wait -RedirectStandardOutput help.txt; cat help.txt
+Start-Process .\MotionCraft.exe -ArgumentList 'cli','ping' -Wait -RedirectStandardOutput out.txt; cat out.txt
+```
+
+Every CLI command on Windows goes through this pattern for now:
+`-ArgumentList 'cli','<command>',...`, `-Wait`,
+`-RedirectStandardOutput <file>`, then read that file. Controller
+commands such as `ping` still need the GUI open first.
+
 ## Two modes
 
 ### Controller mode (GUI running)
