@@ -41,7 +41,8 @@ folder per skill, with `SKILL.md` at its root. Keep `references/CLI.md` and
 `references/HELP.txt` beside it so the agent can read the full reference.
 
 You also need MotionCraft itself, desktop build 1.0.0 or newer. The
-CLI is desktop only; there is no CLI on Android.
+CLI is desktop only; there is no CLI on Android or iOS. The v1.0.0
+release also ships an unsigned iOS IPA for sideloading.
 
 ## Usage
 
@@ -74,6 +75,8 @@ and `help` to read the current project, `project.new` or
 `preview.screenshot` to verify the frame visually, and finally
 `export.video`. Every command answers in JSON, so the agent reads
 results instead of guessing.
+
+Current state: Community does not work yet: its feed points at a repository that does not exist. Report a problem and Suggest a feature post to `https://motioncraft.dgxohq.com/api/feedback`, which has no server behind it yet. AI models download from the `ai-models` releases of `DDGXO/MotionCraft`, and the update check reads the same repository's releases.
 
 Full details: `references/CLI.md` for the complete reference, `references/HELP.txt` for the
 built-in help text.

@@ -10,7 +10,8 @@ build and edit projects without touching the mouse: every command talks
 to the running editor and answers in JSON, and a headless mode renders
 and exports scene files with no GUI at all.
 
-The CLI is desktop only. There is no CLI on Android.
+The CLI is desktop only. There is no CLI on Android or iOS. The
+v1.0.0 release also ships an unsigned iOS IPA for sideloading.
 
 ## Calling the CLI
 
@@ -26,23 +27,17 @@ On Linux with the AppImage, call the AppImage itself:
 ./MotionCraft-1.0.0-linux-x86_64.AppImage cli ping
 ```
 
-### Windows (temporary, until the launcher is fixed)
+### Windows
 
-For now, until the launcher is fixed, `MotionCraft.exe` is a GUI
-executable and shows no CLI output in the terminal: running
-`.\MotionCraft.exe cli help` prints nothing and returns straight to
-the prompt. Redirect the output to a file with `Start-Process`, wait
-for it, then read the file:
+Run the executable directly; CLI output prints in the terminal:
 
 ```powershell
-Start-Process .\MotionCraft.exe -ArgumentList 'cli','help' -Wait -RedirectStandardOutput help.txt; cat help.txt
-Start-Process .\MotionCraft.exe -ArgumentList 'cli','ping' -Wait -RedirectStandardOutput out.txt; cat out.txt
+.\MotionCraft.exe cli help
+.\MotionCraft.exe cli ping
 ```
 
-Every CLI command on Windows goes through this pattern for now:
-`-ArgumentList 'cli','<command>',...`, `-Wait`,
-`-RedirectStandardOutput <file>`, then read that file. Controller
-commands such as `ping` still need the GUI open first.
+Controller commands such as `ping` still need the GUI open first;
+`help` and `headless` do not.
 
 ## Two modes
 
@@ -123,10 +118,13 @@ screenshot before exporting.
 5. **Style and arrange**
 
    ```bash
-   MotionCraft cli transform.set --location "960,540" --scale "1,1" --rotation 0 --opacity 1
-   MotionCraft cli fill.set --color "#ff3366ff"
-   MotionCraft cli blend.set --mode normal
-   MotionCraft cli text.set --content "New text"
+   MotionCraft cli transform.set selected location 960 540
+   MotionCraft cli transform.set selected scale 1 1
+   MotionCraft cli transform.set selected rotation 0
+   MotionCraft cli transform.set selected opacity 1
+   MotionCraft cli fill.set selected --color "#ff3366ff"
+   MotionCraft cli blend.set selected normal
+   MotionCraft cli text.set selected --content "New text"
    MotionCraft cli align
    MotionCraft cli distribute
    ```
@@ -208,6 +206,15 @@ authoritative list with arguments.
   `preview.quality`, `preview.mode`, `panel.open`, `export.video`,
   `export.frame`
 
+## Current state (1.0.0)
+
+Community does not work yet: its feed points at a repository that
+does not exist. Report a problem and Suggest a feature post to
+`https://motioncraft.dgxohq.com/api/feedback`, which has no server
+behind it yet. AI models download from the `ai-models` releases of
+`DDGXO/MotionCraft`, and the update check reads the same
+repository's releases.
+
 ## References
 
 - `references/CLI.md`: complete CLI reference, every command with
@@ -227,5 +234,5 @@ not covered above.
   `export.video`.
 - Controller unreachable with exit code 2 means the GUI is closed:
   open it or use `cli headless`.
-- Desktop only. On Linux AppImage, the binary is the AppImage file
-  itself.
+- Desktop only; no CLI on Android or iOS. On Linux AppImage, the
+  binary is the AppImage file itself.

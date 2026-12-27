@@ -2,7 +2,8 @@
 
 Complete reference for the MotionCraft desktop command line interface:
 76 controller commands plus the headless mode. The CLI is desktop only;
-there is no CLI on Android.
+there is no CLI on Android or iOS. The v1.0.0 release also ships an
+unsigned iOS IPA for sideloading.
 
 ## Invocation
 
@@ -21,26 +22,17 @@ On Linux with the AppImage, the binary is the AppImage itself:
 Options are `--key value` pairs. A `--key` with no following value is a
 flag. Positional arguments come before or between options.
 
-### Windows (temporary, until the launcher is fixed)
+### Windows
 
-For now, until the launcher is fixed, `MotionCraft.exe` is a GUI
-executable and shows no CLI output in the terminal: running
-`.\MotionCraft.exe cli help` in PowerShell prints nothing, the prompt
-returns immediately, and a plain `> help.txt` redirect stays empty.
-Force a wait and redirect the output handle to a file with
-`Start-Process`, then read the file:
+Run the executable directly; CLI output prints in the terminal:
 
 ```powershell
-Start-Process .\MotionCraft.exe -ArgumentList 'cli','help' -Wait -RedirectStandardOutput help.txt; cat help.txt
-Start-Process .\MotionCraft.exe -ArgumentList 'cli','ping' -Wait -RedirectStandardOutput out.txt; cat out.txt
+.\MotionCraft.exe cli help
+.\MotionCraft.exe cli ping
 ```
 
-Every CLI command on Windows goes through this pattern for now:
-`-ArgumentList 'cli','<command>',...`, `-Wait`,
-`-RedirectStandardOutput <file>`, then read that file. Add
-`-RedirectStandardError err.txt` when a command prints progress or
-errors to stderr. Controller commands such as `ping` still need the
-GUI open first; `help` and `headless` do not.
+Controller commands such as `ping` still need the GUI open first;
+`help` and `headless` do not.
 
 ## Controller mode
 
@@ -326,3 +318,4 @@ MotionCraft cli headless export scene.xml out.mp4 --fps 30
 - `project.new` defaults: title `MotionCraft CLI`, 1080x1080, 30 fps.
 - Commands that need an open project fail with `no project open in the
   GUI; run project.new or project.open first`.
+- Current state (1.0.0): Community does not work yet: its feed points at a repository that does not exist. Report a problem and Suggest a feature post to `https://motioncraft.dgxohq.com/api/feedback`, which has no server behind it yet. AI models download from the `ai-models` releases of `DDGXO/MotionCraft`, and the update check reads the same repository's releases.
