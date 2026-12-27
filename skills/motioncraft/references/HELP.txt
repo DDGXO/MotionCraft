@@ -10,7 +10,7 @@ MotionCraft CLI controller
       full editor state as JSON
   project.new [--title T] [--width W] [--height H] [--fps N] [--bg #aarrggbb]
       create and open a project in the GUI
-  project.open <file.xml|file.absproj|...>
+  project.open <file.xml|file.mcfc|...>
       import/open a project file in the GUI
   project.info
       open project summary

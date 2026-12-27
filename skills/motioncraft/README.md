@@ -76,7 +76,7 @@ and `help` to read the current project, `project.new` or
 `export.video`. Every command answers in JSON, so the agent reads
 results instead of guessing.
 
-Current state: Community does not work yet: its feed points at a repository that does not exist. Report a problem and Suggest a feature post to `https://motioncraft.dgxohq.com/api/feedback`, which has no server behind it yet. AI models download from the `ai-models` releases of `DDGXO/MotionCraft`, and the update check reads the same repository's releases.
+Current state: Community works, feed `DDGXO/MotionCraft-Community` with 37 items. Effect packs use `.mcfx`, community bundles and presets use `.mcfc`, tools use `.mctool`, brushes use `.mcbrush`. Report a problem and Suggest a feature post to `https://motioncraft.dgxohq.com/api/feedback`, which has no server behind it yet. AI models download from the `ai-models` releases of `DDGXO/MotionCraft`, and the update check reads the same repository's releases.
 
 Full details: `references/CLI.md` for the complete reference, `references/HELP.txt` for the
 built-in help text.

@@ -147,7 +147,7 @@ MotionCraft cli help
 | Command | Does |
 |---|---|
 | `project.new [--title T] [--width W] [--height H] [--fps N] [--bg #aarrggbb]` | create and open a project in the GUI |
-| `project.open <file.xml|file.absproj|...>` | import/open a project file in the GUI |
+| `project.open <file.xml|file.mcfc|...>` | import/open a project file in the GUI |
 | `project.info` | open project summary |
 | `project.save [--path file.xml]` | flush the GUI saver; optionally also write scene XML |
 | `project.rename <title...>` | rename the project |

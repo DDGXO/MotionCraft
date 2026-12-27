@@ -208,8 +208,9 @@ authoritative list with arguments.
 
 ## Current state (1.0.0)
 
-Community does not work yet: its feed points at a repository that
-does not exist. Report a problem and Suggest a feature post to
+Community works: its feed is `DDGXO/MotionCraft-Community`
+with 37 items. Effect packs use `.mcfx`, community bundles and
+presets use `.mcfc`, tools use `.mctool`, brushes use `.mcbrush`. Report a problem and Suggest a feature post to
 `https://motioncraft.dgxohq.com/api/feedback`, which has no server
 behind it yet. AI models download from the `ai-models` releases of
 `DDGXO/MotionCraft`, and the update check reads the same
