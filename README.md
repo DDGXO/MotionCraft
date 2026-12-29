@@ -1,6 +1,3 @@
-> **Penarikan aplikasi karena bug critical.**
-> Aplikasi MotionCraft sedang ditarik dari peredaran karena bug critical. Rilis di repo ini dihapus sampai perbaikan selesai.
-
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/icon-095.svg"><img src="assets/icons/logo-light.svg" alt="MotionCraft" width="280"></picture>
 </p>
